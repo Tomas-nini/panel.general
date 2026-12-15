@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flota Mercedes-Benz Atego — Supervisión Documental y Mecánica</title>
+  <meta name="description" content="Panel visual minimalista para la gestión documental y diagnóstico mecánico en tiempo real de flota Mercedes-Benz Atego conectado a Google Sheets." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ==================================================================== -->
+  <!-- HEADER SUPERIOR MINIMALISTA ESTILO APPLE                             -->
+  <!-- ==================================================================== -->
+  <header class="topbar" role="banner">
+    <div class="topbar-inner">
+      <div class="brand-block">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <circle cx="14" cy="14" r="11.5" stroke="currentColor" stroke-width="1.8" />
+            <path d="M14 3.5V14M14 14L5.2 20M14 14L22.8 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <div class="brand-title-row">
+            <h1 id="appTitle">Flota Mercedes-Benz Atego</h1>
+            <span id="dataSourceBadge" class="source-pill is-demo">Modo Demo</span>
+          </div>
+          <p id="syncStatusText" class="brand-subtitle">Cargando unidades...</p>
+        </div>
+      </div>
+
+      <!-- Buscador instantáneo por Dominio / Patente / Modelo / Falla -->
+      <div class="search-wrapper">
+        <svg class="search-icon" viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true">
+          <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7" />
+          <path d="M13.5 13.5L17.2 17.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        <input
+          type="search"
+          id="searchInput"
+          class="search-input"
+          placeholder="Buscar por patente, modelo, póliza o falla... (/)"
+          autocomplete="off"
+          spellcheck="false"
+          aria-label="Buscar camión por dominio o palabra clave"
+        />
+        <button type="button" id="clearSearchBtn" class="search-clear" hidden aria-label="Limpiar búsqueda">✕</button>
+      </div>
+
+      <!-- Acciones de sincronización y conexión Google Sheets -->
+      <div class="topbar-actions">
+        <button type="button" id="refreshBtn" class="btn btn-secondary" title="Sincronizar datos ahora">
+          <svg class="icon-refresh" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M16.5 10A6.5 6.5 0 1 1 14.6 5.4M16.5 3.5V7H13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Actualizar</span>
+        </button>
+
+        <button type="button" id="openSettingsBtn" class="btn btn-primary" title="Configurar conexión con Google Sheets">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M3.5 5.5C3.5 4.39543 4.39543 3.5 5.5 3.5H14.5C15.6046 3.5 16.5 4.39543 16.5 5.5V14.5C16.5 15.6046 15.6046 16.5 14.5 16.5H5.5C4.39543 16.5 3.5 15.6046 3.5 14.5V5.5Z" stroke="currentColor" stroke-width="1.6" />
+            <path d="M3.5 8H16.5M8.5 8V16.5" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>Google Sheet</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================================================================== -->
+  <!-- CONTENEDOR PRINCIPAL                                                 -->
+  <!-- ==================================================================== -->
+  <main class="container" role="main">
+    <!-- Banner de error o aviso de conexión (oculto por defecto) -->
+    <div id="alertBanner" class="alert-banner" hidden></div>
+
+    <!-- 1. KPIs SUPERIORES MINIMALISTAS (Interactivos como filtro rápido) -->
+    <section class="kpi-grid" aria-label="Indicadores clave de la flota">
+      <button type="button" class="kpi-card is-active" data-kpi-filter="all">
+        <div class="kpi-top">
+          <span class="kpi-label">Total Flota</span>
+          <span class="kpi-dot dot-neutral"></span>
+        </div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-meta" id="kpiTotalMeta">La Plata · Moreno</div>
+      </button>
+
+      <button type="button" class="kpi-card kpi-danger" data-kpi-filter="doc:VENCIDO">
+        <div class="kpi-top">
+          <span class="kpi-label">Doc. Vencida</span>
+          <span class="kpi-dot dot-red"></span>
+        </div>
+        <div class="kpi-value text-red" id="kpiDocVencida">0</div>
+        <div class="kpi-meta" id="kpiDocVencidaMeta">Requieren renovación inmediata</div>
+      </button>
+
+      <button type="button" class="kpi-card kpi-warning" data-kpi-filter="doc:PROXIMO">
+        <div class="kpi-top">
+          <span class="kpi-label">Próximos a Vencer</span>
+          <span class="kpi-dot dot-amber"></span>
+        </div>
+        <div class="kpi-value text-amber" id="kpiDocProxima">0</div>
+        <div class="kpi-meta" id="kpiDocProximaMeta">Ventana de alerta: 30 días</div>
+      </button>
+
+      <button type="button" class="kpi-card kpi-success" data-kpi-filter="doc:AL_DIA">
+        <div class="kpi-top">
+          <span class="kpi-label">Documentación Al Día</span>
+          <span class="kpi-dot dot-green"></span>
+        </div>
+        <div class="kpi-value text-green" id="kpiDocAlDia">0</div>
+        <div class="kpi-meta" id="kpiDocAlDiaMeta">100% vigentes</div>
+      </button>
+
+      <button type="button" class="kpi-card kpi-mech" data-kpi-filter="mec:ALERTA">
+        <div class="kpi-top">
+          <span class="kpi-label">Alertas Mecánicas / Service</span>
+          <span class="kpi-dot dot-mech"></span>
+        </div>
+        <div class="kpi-value text-mech" id="kpiMecAlertas">0</div>
+        <div class="kpi-meta" id="kpiMecAlertasMeta">Fallas o service 15.000 km</div>
+      </button>
+    </section>
+
+    <!-- 2. BARRA DE CONTROLES Y FILTROS SEGMENTADOS ESTILO APPLE -->
+    <section class="controls-card" aria-label="Filtros de supervisión">
+      <div class="controls-row">
+        <!-- Segmented Control por Base -->
+        <div class="control-group">
+          <span class="control-caption">Base Operativa</span>
+          <div class="segmented-control" id="baseSegmented" role="tablist" aria-label="Filtrar por base">
+            <button type="button" class="seg-btn is-active" data-base="ALL" role="tab" aria-selected="true">
+              Todas <span class="seg-count" id="countBaseAll">0</span>
+            </button>
+            <button type="button" class="seg-btn" data-base="La Plata" role="tab" aria-selected="false">
+              La Plata <span class="seg-count" id="countBaseLP">0</span>
+            </button>
+            <button type="button" class="seg-btn" data-base="Moreno" role="tab" aria-selected="false">
+              Moreno <span class="seg-count" id="countBaseMoreno">0</span>
+            </button>
+            <button type="button" class="seg-btn" data-base="FLETES_BLANCO" role="tab" aria-selected="false">
+              Fletes BLANCO <span class="seg-count" id="countBaseBlanco">0</span>
+            </button>
+            <button type="button" class="seg-btn" data-base="SIN_BASE" id="segBtnSinBase" hidden role="tab" aria-selected="false">
+              Sin Base <span class="seg-count" id="countBaseUnassigned">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Selectores rápidos Documental + Mecánico + Terceros + Vista -->
+        <div class="filters-right">
+          <div class="control-group">
+            <label class="control-caption" for="docFilterSelect">Estado Documental</label>
+            <select id="docFilterSelect" class="apple-select">
+              <option value="ALL">Todos los estados</option>
+              <option value="VENCIDO">● Con doc. vencida</option>
+              <option value="PROXIMO">● Próximos a vencer (≤ 30d)</option>
+              <option value="AL_DIA">● Documentación al día</option>
+              <option value="EN_TRAMITE">● Con doc. en trámite</option>
+              <option value="GRIS">● Sin datos / Fuera de serv.</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="control-caption" for="mecFilterSelect">Estado Mecánico</label>
+            <select id="mecFilterSelect" class="apple-select">
+              <option value="ALL">Todos los niveles</option>
+              <option value="ALERTA">● Con alertas o service</option>
+              <option value="ROJO">● Crítico / Con roturas o serv. venc.</option>
+              <option value="AMBAR">● Leve / Próximo service</option>
+              <option value="OPTIMO">○ Óptimo (Boceto blanco)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <span class="control-caption">Terceros</span>
+            <label class="toggle-chip" title="Incluir u ocultar las 7 unidades de Fletes BLANCO en la vista general">
+              <input type="checkbox" id="includeBlancoToggle" checked />
+              <span>Fletes BLANCO</span>
+            </label>
+          </div>
+
+          <div class="control-group">
+            <span class="control-caption">Densidad</span>
+            <div class="density-switch" role="group" aria-label="Densidad de tarjetas">
+              <button type="button" class="density-btn is-active" data-density="comfort" title="Vista estándar con detalle">Estándar</button>
+              <button type="button" class="density-btn" data-density="compact" title="Vista panorámica compacta (~130 camiones)">Playa 130</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Leyenda visual rápida e indicador de filtros activos -->
+      <div class="legend-bar">
+        <div class="legend-items">
+          <div class="legend-block">
+            <span class="legend-title">Borde lateral (Documentación):</span>
+            <span class="legend-item"><i class="swatch-bar bg-red"></i> Vencida</span>
+            <span class="legend-item"><i class="swatch-bar bg-amber"></i> Próx. ≤ <span id="legendAlertDays">30</span>d</span>
+            <span class="legend-item"><i class="swatch-bar bg-green"></i> Al día</span>
+            <span class="legend-item"><i class="swatch-bar bg-gray"></i> Sin dato / F.S.</span>
+          </div>
+          <span class="legend-sep" aria-hidden="true">|</span>
+          <div class="legend-block">
+            <span class="legend-title">Camión vista aérea (Mecánica):</span>
+            <span class="legend-item"><i class="swatch-truck sw-white"></i> Blanco = Impecable</span>
+            <span class="legend-item"><i class="swatch-truck sw-amber"></i> Ámbar = Próx. Service / Leve</span>
+            <span class="legend-item"><i class="swatch-truck sw-orange"></i> Naranja = Moderado</span>
+            <span class="legend-item"><i class="swatch-truck sw-red"></i> Rojo = Fallas / Serv. Vencido</span>
+          </div>
+        </div>
+
+        <div class="active-filter-summary">
+          <span id="visibleCountLabel">Mostrando 0 unidades</span>
+          <button type="button" id="resetFiltersBtn" class="link-reset" hidden>Restablecer filtros</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SECCIONES DE GRILLA DE CAMIONES (LA PLATA / MORENO / FLETES BLANCO) -->
+    <div id="fleetSectionsContainer" class="fleet-sections" aria-live="polite">
+      <!-- Renderizado dinámicamente por app.js -->
+    </div>
+  </main>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL DETALLE DE UNIDAD (2 COLUMNAS: MECÁNICA SVG 3/4 + DOCUMENTOS)  -->
+  <!-- ==================================================================== -->
+  <div id="truckModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-xl" role="dialog" aria-modal="true" aria-labelledby="modalDominioTitle">
+      <!-- Encabezado de Ficha Técnica -->
+      <header class="modal-header">
+        <div class="modal-header-main">
+          <div class="plate-hero" id="modalDominioTitle">AA 000 AA</div>
+          <div class="modal-title-info">
+            <div class="modal-title-top">
+              <h2 id="modalVehiculoTitle">Mercedes-Benz Atego</h2>
+              <span id="modalModeloBadge" class="pill-neutral">2023</span>
+              <span id="modalGrupoBadge" class="pill-blanco" hidden>Fletes BLANCO</span>
+              <span id="modalFueraServicioBadge" class="pill-fs" hidden>FUERA DE SERVICIO</span>
+            </div>
+            <p id="modalSubSpecs" class="modal-subspecs">Furgón Térmico · Transporte Sust. Alimenticias</p>
+          </div>
+        </div>
+
+        <div class="modal-header-actions">
+          <!-- Selector / Asignador dinámico de Base (útil si el Sheet aún no tiene columna Base en esa fila) -->
+          <div class="base-assign-box">
+            <label for="modalBaseAssignSelect">Base:</label>
+            <select id="modalBaseAssignSelect" class="apple-select apple-select-sm" title="Asignar o cambiar base operativa">
+              <option value="La Plata">La Plata</option>
+              <option value="Moreno">Moreno</option>
+              <option value="">Sin asignar</option>
+            </select>
+          </div>
+
+          <div class="modal-nav-arrows">
+            <button type="button" id="prevTruckBtn" class="icon-btn" title="Unidad anterior (←)" aria-label="Unidad anterior">‹</button>
+            <button type="button" id="nextTruckBtn" class="icon-btn" title="Unidad siguiente (→)" aria-label="Unidad siguiente">›</button>
+          </div>
+
+          <button type="button" id="closeTruckModalBtn" class="icon-btn icon-btn-close" title="Cerrar (Esc)" aria-label="Cerrar detalle">✕</button>
+        </div>
+      </header>
+
+      <!-- Tira de Metadatos de Identificación y Póliza -->
+      <div class="tech-metadata-strip" id="modalTechStrip">
+        <!-- Renderizado por app.js: Motor, Chasis, Teléfono, Nro Póliza, Tomador, Ref -->
+      </div>
+
+      <!-- Cuerpo dividido en 2 columnas principales -->
+      <div class="modal-two-columns">
+        <!-- COLUMNA IZQUIERDA: Boceto Técnico 3/4 en Blanco + Zonas Rotas en ROJO + Service + Explicación -->
+        <section class="modal-col modal-col-left" aria-label="Diagnóstico Visual Mecánico">
+          <div class="col-section-header">
+            <div>
+              <h3>Diagnóstico Visual Mecánico</h3>
+              <p class="col-subtitle">Boceto técnico Atego: se iluminan en <strong class="text-red">ROJO</strong> los sistemas con roturas o intervención</p>
+            </div>
+            <span id="modalMechStatusBadge" class="status-pill">Óptimo</span>
+          </div>
+
+          <!-- Escenario del Boceto Interactivo 3/4 Mercedes-Benz Atego -->
+          <div class="atego-stage-card">
+            <div id="modalAtego34Container" class="atego-svg-stage">
+              <!-- SVG 3/4 insertado dinámicamente -->
+            </div>
+            <div class="atego-stage-hint" id="ategoStageHint">
+              Pasá el cursor sobre una zona en rojo o sobre el detalle inferior para localizar el sistema en el camión.
+            </div>
+          </div>
+
+          <!-- Estado de Service Preventivo cada 15.000 km -->
+          <div class="service-box" id="modalServiceBox">
+            <!-- Renderizado por app.js -->
+          </div>
+
+          <!-- Lista estructurada explicando qué tiene roto o intervenido cada zona en rojo -->
+          <div class="mech-breakdown-section">
+            <div class="subhead-row">
+              <h4>Detalle de Sistemas Afectados e Intervenciones</h4>
+              <span id="modalFaultCountLabel" class="muted-count">0 novedades</span>
+            </div>
+            <div id="modalMechIssuesList" class="mech-issues-list">
+              <!-- Renderizado por app.js -->
+            </div>
+          </div>
+        </section>
+
+        <!-- COLUMNA DERECHA: Estado Documental y 14 Habilitaciones en Formato Texto -->
+        <section class="modal-col modal-col-right" aria-label="Estado Documental y Habilitaciones">
+          <div class="col-section-header">
+            <div>
+              <h3>Estado Documental y Habilitaciones</h3>
+              <p class="col-subtitle">Póliza de Seguro + 14 habilitaciones ordenadas por prioridad de vencimiento</p>
+            </div>
+            <span id="modalDocStatusBadge" class="status-pill">Al día</span>
+          </div>
+
+          <!-- Resumen rápido de contadores documentales -->
+          <div class="doc-counters-strip" id="modalDocCountersStrip">
+            <!-- Renderizado por app.js -->
+          </div>
+
+          <!-- Listado completo en texto ordenado: Vencidos -> Próximos -> En Trámite -> Al Día -> Sin Dato -->
+          <div class="docs-list-card" id="modalDocsList">
+            <!-- Renderizado por app.js -->
+          </div>
+
+          <!-- Observaciones generales de la unidad -->
+          <div class="observations-card" id="modalObservationsCard">
+            <h4>Observaciones de la Unidad</h4>
+            <div id="modalObservationsContent" class="observations-body"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL DE CONEXIÓN CON GOOGLE SHEETS (APPS SCRIPT URL)                -->
+  <!-- ==================================================================== -->
+  <div id="settingsModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-md" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="settingsModalTitle">Conexión en Tiempo Real con Google Sheets</h2>
+          <p class="modal-subspecs">Vinculá el panel con el Web App JSON publicado desde <code>apps-script/Code.gs</code></p>
+        </div>
+        <button type="button" id="closeSettingsModalBtn" class="icon-btn icon-btn-close" aria-label="Cerrar configuración">✕</button>
+      </header>
+
+      <div class="settings-body">
+        <div class="form-field">
+          <label for="scriptUrlInput">URL de Aplicación Web de Google Apps Script (termina en <code>/exec</code>)</label>
+          <input
+            type="url"
+            id="scriptUrlInput"
+            class="apple-input"
+            placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+            spellcheck="false"
+          />
+          <p class="field-help">
+            Se guarda localmente en tu navegador (<code>localStorage</code>). Para dejarla fija para todo el equipo en GitHub Pages, pegala también en <code>config.js</code> (<code>APPS_SCRIPT_URL</code>).
+          </p>
+        </div>
+
+        <div id="settingsTestFeedback" class="settings-feedback" hidden></div>
+
+        <div class="steps-guide">
+          <h4>Pasos rápidos para publicar el conector en tu Google Sheet</h4>
+          <ol>
+            <li>En tu Google Sheet maestro (con las hojas <strong>Fichas Pólizas</strong>, <strong>Estado de Flota</strong> y <strong>Resumen</strong>), abrí <strong>Extensiones → Apps Script</strong>.</li>
+            <li>Copiá el contenido de <code>apps-script/Code.gs</code> de este repositorio y guardá.</li>
+            <li>Elegí <strong>Implementar → Nueva implementación → Aplicación web</strong>.</li>
+            <li>Configurá <em>Ejecutar como: Yo</em> y <em>Quién tiene acceso: Cualquier persona</em>.</li>
+            <li>Copiá la URL generada y pegala arriba.</li>
+          </ol>
+        </div>
+
+        <div class="settings-actions">
+          <button type="button" id="useDemoModeBtn" class="btn btn-secondary">Usar Modo Demo (136 camiones)</button>
+          <div class="settings-actions-right">
+            <button type="button" id="clearLocalBaseBtn" class="btn btn-ghost" title="Borrar asignaciones manuales de base guardadas en este navegador">Resetear bases locales</button>
+            <button type="button" id="saveScriptUrlBtn" class="btn btn-primary">Guardar y Sincronizar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts modulares compatibles tanto con GitHub Pages como con apertura local file:// -->
+  <script src="config.js"></script>
+  <script src="truck-svgs.js"></script>
+  <script src="demo-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
