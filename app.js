@@ -119,10 +119,12 @@
     dom.modalTechStrip = document.getElementById('modalTechStrip');
 
     dom.modalMechStatusBadge = document.getElementById('modalMechStatusBadge');
+    dom.modalChecklistCountersStrip = document.getElementById('modalChecklistCountersStrip');
     dom.modalAtego34Container = document.getElementById('modalAtego34Container');
     dom.modalServiceBox = document.getElementById('modalServiceBox');
     dom.modalFaultCountLabel = document.getElementById('modalFaultCountLabel');
     dom.modalMechIssuesList = document.getElementById('modalMechIssuesList');
+    dom.modalFullChecklistContainer = document.getElementById('modalFullChecklistContainer');
 
     dom.modalDocStatusBadge = document.getElementById('modalDocStatusBadge');
     dom.modalDocCountersStrip = document.getElementById('modalDocCountersStrip');
@@ -628,121 +630,69 @@
       serviceProgressPct = 40;
     }
 
-    // Diccionario de zonas afectadas: zoneId -> { zoneSpec, details: [], weightSum }
+    // Evaluar exclusivamente los 44 ítems del Checklist Diario ("OK" vs "FALLA")
+    // Regla estricta: "FALLA" -> ilumina su zona en ROJO en el boceto; "OK" -> sano (blanco).
+    // El aceite/service preventivo por kilometraje va separado en la tarjeta de Service 15.000 km.
     var zonesCatalog = {};
     (CONFIG.MECHANICAL_ZONES || []).forEach(function (z) {
       zonesCatalog[z.id] = z;
     });
 
     var affectedZones = {};
-    function registerZoneIssue(zoneId, detailText, weight) {
+    function registerZoneFalla(zoneId, itemLabel, extraDetail, isCriticalItem) {
       var zSpec = zonesCatalog[zoneId];
-      if (!zSpec || !detailText) return;
+      if (!zSpec || !itemLabel) return;
       if (!affectedZones[zoneId]) {
         affectedZones[zoneId] = {
           zoneId: zoneId,
           name: zSpec.name,
           shortName: zSpec.shortName,
           critical: Boolean(zSpec.critical),
-          details: [],
-          weight: 0
+          details: []
         };
       }
-      var normNew = normalizeCompare(detailText);
-      var exists = affectedZones[zoneId].details.some(function (existing) {
-        var normEx = normalizeCompare(existing);
-        return normEx === normNew || normEx.indexOf(normNew) !== -1;
-      });
-      if (!exists) {
-        // Si el nuevo texto es más detallado y contiene uno genérico previo, reemplazarlo
-        var replaced = false;
-        for (var i = 0; i < affectedZones[zoneId].details.length; i++) {
-          var prevNorm = normalizeCompare(affectedZones[zoneId].details[i]);
-          if (normNew.indexOf(prevNorm) !== -1 && normNew.length > prevNorm.length) {
-            affectedZones[zoneId].details[i] = detailText;
-            replaced = true;
-            break;
-          }
-        }
-        if (!replaced) {
-          affectedZones[zoneId].details.push(detailText);
-        }
+      if (isCriticalItem) {
+        affectedZones[zoneId].critical = true;
       }
-      affectedZones[zoneId].weight = Math.max(affectedZones[zoneId].weight, weight || 14);
+      var line = extraDetail ? (itemLabel + ' — FALLA (' + extraDetail + ')') : (itemLabel + ' — FALLA');
+      affectedZones[zoneId].details.push(line);
     }
 
-    // 1. Parsear segmentos separados por "|" de Observaciones de Estado de Flota (Col AC)
-    var obsMecSegments = splitObservationSegments(m.observacionesMec);
-    var rubroSpecs = CONFIG.MAINTENANCE_RUBROS || [];
-    var matchedRubroNotes = {};
+    var checklistSpecs = CONFIG.CHECKLIST_ITEMS || [];
+    var rawChecklist = m.checklist || m.rubros || {};
+    var checklistEvaluated = [];
+    var fallasCount = 0;
+    var okCount = 0;
+    var sinDatoCount = 0;
+    var hasCriticalItemFalla = false;
+    var firstFallaLabel = '';
 
-    obsMecSegments.forEach(function (seg) {
-      var matchedRubro = false;
-      for (var r = 0; r < rubroSpecs.length; r++) {
-        var rs = rubroSpecs[r];
-        if (segmentMatchesRubro(seg, rs)) {
-          matchedRubroNotes[rs.key] = seg;
-          registerZoneIssue(rs.zone, seg, rs.weight);
-          matchedRubro = true;
-          break;
-        }
-      }
-      if (!matchedRubro) {
-        matchFreeTextSegmentToZones(seg, registerZoneIssue);
-      }
-    });
+    checklistSpecs.forEach(function (spec) {
+      var rawVal = rawChecklist[spec.key];
+      var parsed = parseChecklistCellStatus(rawVal);
 
-    // 2. Revisar las 16 columnas de rubros (Cols K..Z) en Estado de Flota
-    var rubrosObj = m.rubros || {};
-    var activeRubrosCount = 0;
-    var ultServiceFechaReg = '';
-
-    rubroSpecs.forEach(function (rs) {
-      var val = rubrosObj[rs.key];
-      if (!isRubroFlagged(val)) return;
-
-      var valStr = String(val).trim();
-      var parsedRubroDate = parseFlexibleDateLocal(valStr);
-      var specificNote = matchedRubroNotes[rs.key];
-
-      // En el Excel real, Col K ("Servicio de Mantenimiento") guarda la fecha del último service realizado.
-      // Si es solo una fecha histórica y el service no está vencido ni tiene observación de falla, es dato informativo, no rotura en rojo.
-      if (rs.key === 'servicio_mantenimiento' && parsedRubroDate && !specificNote && serviceStatus !== 'SERVICE_VENCIDO') {
-        ultServiceFechaReg = formatDateAR(parsedRubroDate);
-        return;
-      }
-
-      activeRubrosCount++;
-      if (specificNote) {
-        registerZoneIssue(rs.zone, specificNote, rs.weight);
+      if (parsed.status === 'FALLA') {
+        fallasCount++;
+        if (!firstFallaLabel) firstFallaLabel = spec.label;
+        if (spec.critical) hasCriticalItemFalla = true;
+        registerZoneFalla(spec.zone, spec.label, parsed.detail, spec.critical);
+      } else if (parsed.status === 'OK') {
+        okCount++;
       } else {
-        var descriptive;
-        if (isGenericFlagWord(valStr)) {
-          descriptive = rs.label + ': Intervención / revisión pendiente';
-        } else if (parsedRubroDate) {
-          descriptive = rs.label + ': Intervención registrada (' + formatDateAR(parsedRubroDate) + ')';
-        } else {
-          descriptive = rs.label + ': ' + valStr;
-        }
-        registerZoneIssue(rs.zone, descriptive, rs.weight);
+        sinDatoCount++;
       }
+
+      checklistEvaluated.push({
+        key: spec.key,
+        label: spec.label,
+        col: spec.col,
+        zone: spec.zone,
+        status: parsed.status,
+        detail: parsed.detail
+      });
     });
 
-    // 3. Parsear menciones mecánicas puntuales en Observaciones de Fichas Pólizas (ej. "Patente rota + Service tren delantero")
-    var obsDocSegments = splitObservationSegments(raw.observacionesDoc);
-    obsDocSegments.forEach(function (seg) {
-      matchFreeTextSegmentToZones(seg, registerZoneIssue);
-    });
-
-    // 4. Si el Service cada 15.000 km está VENCIDO, iluminar zona Motor/Service en ROJO
-    if (serviceStatus === 'SERVICE_VENCIDO') {
-      var excText = kmRestantes !== null && kmRestantes < 0
-        ? 'Service preventivo 15.000 km vencido por ' + formatKm(Math.abs(kmRestantes)) + ' km'
-        : 'Service preventivo 15.000 km vencido';
-      registerZoneIssue('motor', excText, 28);
-    }
-
-    // Construir listado ordenado de zonas en rojo (críticas primero)
+    // Construir listado ordenado de zonas en ROJO
     var orderedZoneList = (CONFIG.MECHANICAL_ZONES || [])
       .map(function (z) { return affectedZones[z.id]; })
       .filter(Boolean);
@@ -754,68 +704,64 @@
     });
 
     var brokenZoneIds = orderedZoneList.map(function (z) { return z.zoneId; });
-    var hasCriticalZone = orderedZoneList.some(function (z) { return z.critical; });
-    var totalIssuesCount = Math.max(orderedZoneList.length, activeRubrosCount);
 
-    // Calcular progresión de color y porcentaje para el boceto aéreo de la tarjeta
+    // Calcular progresión visual para el boceto aéreo de la tarjeta:
+    // 0 FALLAs => Blanco impecable (sano); >= 1 FALLA => progresión Ámbar -> Naranja -> Rojo
     var fillPercent = 0;
     var severity = 'none';
-    var cardBadgeLabel = 'Mec. óptima';
-    var cardMicroClass = 'micro-gray';
-    var modalStatusLabel = 'Sin novedades mecánicas';
+    var cardBadgeLabel = 'Sano · OK';
+    var cardMicroClass = 'micro-green';
+    var modalStatusLabel = 'Sano · Todo OK';
     var modalPillClass = 'pill-status-green';
 
-    if (orderedZoneList.length === 0 && serviceStatus !== 'PROX_SERVICE' && serviceStatus !== 'SERVICE_VENCIDO') {
+    if (fallasCount === 0) {
       fillPercent = 0;
       severity = 'none';
-      if (serviceStatus === 'CONTROL_KM_ATRASADO') {
-        cardBadgeLabel = 'Ctrl. Km atrasado';
-        cardMicroClass = 'micro-gray';
-      } else {
-        cardBadgeLabel = kmActual !== null ? formatKm(kmActual) + ' km · OK' : 'Mec. óptima';
+      if (okCount > 0) {
+        cardBadgeLabel = 'OK (' + okCount + '/' + checklistSpecs.length + ')';
         cardMicroClass = 'micro-green';
+        modalStatusLabel = 'Sano · ' + okCount + ' OK';
+        modalPillClass = 'pill-status-green';
+      } else {
+        cardBadgeLabel = kmActual !== null ? formatKm(kmActual) + ' km · S/fallas' : 'Sin fallas';
+        cardMicroClass = 'micro-gray';
+        modalStatusLabel = 'Sin fallas cargadas';
+        modalPillClass = 'pill-status-gray';
       }
-      modalStatusLabel = 'Estado Óptimo';
-      modalPillClass = 'pill-status-green';
-    } else if (orderedZoneList.length === 0 && serviceStatus === 'PROX_SERVICE') {
-      fillPercent = 34;
+    } else if (fallasCount === 1 && !hasCriticalItemFalla) {
+      fillPercent = 36;
       severity = 'light';
-      cardBadgeLabel = kmRestantes !== null ? 'Serv. en ' + formatKm(kmRestantes) + ' km' : 'Próx. Service';
+      cardBadgeLabel = '1 falla: ' + shortenChecklistLabel(firstFallaLabel);
       cardMicroClass = 'micro-amber';
-      modalStatusLabel = 'Próximo Service';
-      modalPillClass = 'pill-status-amber';
-    } else if (orderedZoneList.length === 1 && !hasCriticalZone && serviceStatus !== 'SERVICE_VENCIDO') {
-      fillPercent = serviceStatus === 'PROX_SERVICE' ? 60 : 50;
+      modalStatusLabel = '1 ítem en FALLA';
+      modalPillClass = 'pill-status-red';
+    } else if (fallasCount === 2 && !hasCriticalItemFalla) {
+      fillPercent = 64;
       severity = 'medium';
-      cardBadgeLabel = orderedZoneList[0].shortName;
+      cardBadgeLabel = '2 ítems en FALLA';
       cardMicroClass = 'micro-amber';
-      modalStatusLabel = '1 zona con novedad';
-      modalPillClass = 'pill-status-amber';
-    } else if (orderedZoneList.length <= 2 && !hasCriticalZone && serviceStatus !== 'SERVICE_VENCIDO') {
-      fillPercent = 68;
-      severity = 'medium';
-      cardBadgeLabel = orderedZoneList.length + ' rubros a revisar';
-      cardMicroClass = 'micro-amber';
-      modalStatusLabel = orderedZoneList.length + ' zonas con novedad';
-      modalPillClass = 'pill-status-amber';
-    } else if (orderedZoneList.length === 1 && (hasCriticalZone || serviceStatus === 'SERVICE_VENCIDO')) {
-      fillPercent = 82;
+      modalStatusLabel = '2 ítems en FALLA';
+      modalPillClass = 'pill-status-red';
+    } else if (fallasCount <= 4) {
+      fillPercent = 85;
       severity = 'high';
-      cardBadgeLabel = serviceStatus === 'SERVICE_VENCIDO' ? 'Service Vencido' : orderedZoneList[0].shortName;
+      cardBadgeLabel = fallasCount === 1
+        ? 'FALLA: ' + shortenChecklistLabel(firstFallaLabel)
+        : fallasCount + ' ítems en FALLA';
       cardMicroClass = 'micro-red';
-      modalStatusLabel = serviceStatus === 'SERVICE_VENCIDO' ? 'Service Vencido / Alerta' : 'Intervención Requerida';
+      modalStatusLabel = fallasCount + (fallasCount === 1 ? ' ítem en FALLA' : ' ítems en FALLA');
       modalPillClass = 'pill-status-red';
     } else {
       fillPercent = 100;
       severity = 'critical';
-      cardBadgeLabel = totalIssuesCount + ' alertas mec.';
+      cardBadgeLabel = fallasCount + ' ítems en FALLA';
       cardMicroClass = 'micro-red';
-      modalStatusLabel = orderedZoneList.length + ' sistemas afectados';
+      modalStatusLabel = fallasCount + ' ítems en FALLA';
       modalPillClass = 'pill-status-red';
     }
 
-    if (isOutOfService && orderedZoneList.length > 0) {
-      cardBadgeLabel = 'Detenido · ' + orderedZoneList.length + ' sist.';
+    if (isOutOfService && fallasCount > 0) {
+      cardBadgeLabel = 'F.S. · ' + fallasCount + (fallasCount === 1 ? ' falla' : ' fallas');
     }
 
     var searchKeywords = orderedZoneList.map(function (z) {
@@ -828,19 +774,26 @@
       proxServiceKm: proxServiceKm,
       kmRestantes: kmRestantes,
       fechaUltControl: formatAnyDateString(m.fechaUltControl),
-      ultServiceFechaReg: ultServiceFechaReg,
+      ultServiceFechaReg: '',
       serviceStatus: serviceStatus,
       serviceLabel: serviceLabel,
       servicePillClass: servicePillClass,
       serviceBarClass: serviceBarClass,
       serviceProgressPct: serviceProgressPct,
+      checklistItems: checklistEvaluated,
+      checklistCounts: {
+        total: checklistSpecs.length,
+        fallas: fallasCount,
+        ok: okCount,
+        sinDato: sinDatoCount
+      },
       orderedZones: orderedZoneList,
       activeZonesMap: activeZonesMap,
       brokenZoneIds: brokenZoneIds,
-      totalIssuesCount: totalIssuesCount,
+      totalIssuesCount: fallasCount,
       fillPercent: fillPercent,
       severity: severity,
-      hasAnyAlert: severity !== 'none',
+      hasAnyAlert: fallasCount > 0,
       isRedAlert: severity === 'high' || severity === 'critical',
       isAmberAlert: severity === 'light' || severity === 'medium',
       cardBadgeLabel: cardBadgeLabel,
@@ -852,49 +805,33 @@
     };
   }
 
-  function isRubroFlagged(val) {
-    if (val === null || val === undefined) return false;
-    if (typeof val === 'boolean') return val;
-    if (typeof val === 'number') return val > 0;
+  /**
+   * Evalúa el valor de cada celda de los 44 ítems del checklist:
+   * - "FALLA" (o "FALLA: detalle") -> status 'FALLA' (pinta en ROJO en el boceto)
+   * - "OK" -> status 'OK' (sano)
+   * - Vacío u otro valor -> status 'SIN_DATO' (no pinta en rojo)
+   */
+  function parseChecklistCellStatus(val) {
+    if (val === null || val === undefined) {
+      return { status: 'SIN_DATO', detail: '' };
+    }
     var s = String(val).trim();
-    if (!s) return false;
-    if (/^(no|ok|al\s*d[ií]a|0|false|-|—|s\/n|sin\s*novedad(es)?|normal|bien|n\/a)$/i.test(s)) {
-      return false;
+    if (!s) {
+      return { status: 'SIN_DATO', detail: '' };
     }
-    return true;
-  }
-
-  function isGenericFlagWord(s) {
-    return /^(si|sí|x|1|true|pendiente|revisar|roto|falla|vencido|urgente|critico|crítico)$/i.test(s);
-  }
-
-  function splitObservationSegments(text) {
-    if (!text) return [];
-    return String(text)
-      .split(/\s*\|\s*|\s+\+\s+|;\s*/)
-      .map(function (s) { return s.trim(); })
-      .filter(Boolean);
-  }
-
-  function segmentMatchesRubro(segment, rubroSpec) {
-    var segNorm = normalizeCompare(segment);
-    var candidates = [rubroSpec.label].concat(rubroSpec.aliases || []);
-    for (var i = 0; i < candidates.length; i++) {
-      var lblNorm = normalizeCompare(candidates[i]);
-      if (lblNorm && (segNorm.indexOf(lblNorm + ':') === 0 || segNorm.indexOf(lblNorm + ' -') === 0)) {
-        return true;
-      }
+    var fallaMatch = s.match(/^falla(?:\s*[:\-–]\s*(.+))?$/i);
+    if (fallaMatch) {
+      return { status: 'FALLA', detail: (fallaMatch[1] || '').trim() };
     }
-    return false;
+    if (/^ok\b/i.test(s)) {
+      return { status: 'OK', detail: '' };
+    }
+    return { status: 'SIN_DATO', detail: '' };
   }
 
-  function matchFreeTextSegmentToZones(segment, registerFn) {
-    var rules = CONFIG.OBSERVATION_KEYWORDS || [];
-    for (var i = 0; i < rules.length; i++) {
-      if (rules[i].regex.test(segment)) {
-        registerFn(rules[i].zone, segment, 20);
-      }
-    }
+  function shortenChecklistLabel(label) {
+    var s = String(label || '');
+    return s.length > 16 ? s.slice(0, 15) + '…' : s;
   }
 
   /* ========================================================================
@@ -1038,9 +975,9 @@
     dom.kpiDocAlDiaMeta.textContent = pctAlDia + '% de las unidades evaluadas';
 
     dom.kpiMecAlertas.textContent = String(mecAlertas);
-    dom.kpiMecAlertasMeta.textContent = mecCriticas > 0
-      ? mecCriticas + ' en rojo (roturas / serv. vencido)'
-      : 'Service 15.000 km y mantenimiento';
+    dom.kpiMecAlertasMeta.textContent = mecAlertas > 0
+      ? (mecCriticas + ' en rojo · Checklist diario OK / FALLA')
+      : 'Checklist de 44 ítems sin fallas';
   }
 
   function syncActiveKpiHighlight() {
@@ -1249,9 +1186,19 @@
       techItemHTML('Tomador', (unit.seguro && unit.seguro.tomador) || '—', false)
     ].join('');
 
-    // 3. COLUMNA IZQUIERDA — Diagnóstico Visual Mecánico (Boceto 3/4 Blanco + Rojo)
+    // 3. COLUMNA IZQUIERDA — Diagnóstico Visual Mecánico (44 Ítems OK / FALLA)
     dom.modalMechStatusBadge.textContent = unit.mec.modalStatusLabel;
     dom.modalMechStatusBadge.className = 'status-pill ' + unit.mec.modalPillClass;
+
+    var mc = unit.mec.checklistCounts || { total: 44, fallas: 0, ok: 0, sinDato: 44 };
+    if (dom.modalChecklistCountersStrip) {
+      dom.modalChecklistCountersStrip.innerHTML = [
+        '<span class="doc-counter-chip text-red">FALLA (en rojo): <strong>' + mc.fallas + '</strong></span>',
+        '<span class="doc-counter-chip text-green">OK (sano): <strong>' + mc.ok + '</strong></span>',
+        (mc.sinDato > 0 ? '<span class="doc-counter-chip" style="color:var(--text-tertiary)">Sin cargar: <strong>' + mc.sinDato + '</strong></span>' : ''),
+        '<span class="doc-counter-chip" style="color:var(--text-secondary)">Total ítems: <strong>' + mc.total + '</strong></span>'
+      ].join('');
+    }
 
     dom.modalAtego34Container.innerHTML = window.TruckSVGs.renderDetailedAtego34SVG({
       dominio: unit.dominio,
@@ -1284,17 +1231,17 @@
       '</div>'
     ].join('\n');
 
-    // Lista explicativa de qué tiene roto o intervenido cada zona en ROJO
+    // Lista explicativa de qué ítems están en FALLA por cada zona en ROJO
     var zones = unit.mec.orderedZones;
     dom.modalFaultCountLabel.textContent = zones.length === 0
-      ? '0 zonas afectadas'
-      : (zones.length === 1 ? '1 zona en rojo' : zones.length + ' zonas en rojo');
+      ? '0 zonas en rojo'
+      : (zones.length === 1 ? '1 zona en rojo (' + mc.fallas + ' falla)' : zones.length + ' zonas en rojo (' + mc.fallas + ' fallas)');
 
     if (zones.length === 0) {
       dom.modalMechIssuesList.innerHTML =
         '<div class="mech-clean-card">' +
           '<span>✓</span>' +
-          '<span>Boceto sin alertas en rojo: la unidad no registra roturas ni arreglos mecánicos pendientes en Estado de Flota.</span>' +
+          '<span>Boceto sano (sin alertas en rojo): ningún ítem del checklist de 44 puntos registra <strong>FALLA</strong>.</span>' +
         '</div>';
     } else {
       dom.modalMechIssuesList.innerHTML = zones.map(function (z) {
@@ -1311,6 +1258,32 @@
           '</div>'
         );
       }).join('\n');
+    }
+
+    // Desplegable con los 44 ítems individuales (FALLA primero, luego OK, luego Sin cargar)
+    if (dom.modalFullChecklistContainer) {
+      var sortedChk = (unit.mec.checklistItems || []).slice().sort(function (a, b) {
+        var rank = { FALLA: 1, OK: 2, SIN_DATO: 3 };
+        return (rank[a.status] || 3) - (rank[b.status] || 3);
+      });
+
+      var chkRowsHtml = sortedChk.map(function (it) {
+        var rowCls = it.status === 'FALLA' ? 'chk-row is-falla' : (it.status === 'OK' ? 'chk-row is-ok' : 'chk-row');
+        var badgeCls = it.status === 'FALLA' ? 'chk-badge b-falla' : (it.status === 'OK' ? 'chk-badge b-ok' : 'chk-badge b-empty');
+        var badgeTxt = it.status === 'FALLA' ? 'FALLA' : (it.status === 'OK' ? 'OK' : '—');
+        return (
+          '<div class="' + rowCls + '" title="Col. ' + escapeAttr(it.col) + ' · ' + escapeAttr(it.label) + '">' +
+            '<span class="chk-name">' + escapeHtml(it.label) + '</span>' +
+            '<span class="' + badgeCls + '">' + badgeTxt + '</span>' +
+          '</div>'
+        );
+      }).join('');
+
+      dom.modalFullChecklistContainer.innerHTML =
+        '<details class="checklist-full-details">' +
+          '<summary><span>Ver los ' + mc.total + ' ítems del checklist diario (OK / FALLA)</span><span>▾</span></summary>' +
+          '<div class="checklist-items-grid">' + chkRowsHtml + '</div>' +
+        '</details>';
     }
 
     bindModalSvgCrossHighlight();

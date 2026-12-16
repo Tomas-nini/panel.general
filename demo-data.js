@@ -115,51 +115,65 @@ window.DemoFleetData = (function () {
       }
     ];
 
+    var allChecklistKeys = [
+      'sistema_frenos', 'fugas_aire_liquidos', 'vigia', 'espejos_retrovisores', 'cabina',
+      'estado_furgon', 'patentes', 'neumaticos', 'crique_llave', 'conos_reflectivos',
+      'rueda_auxilio', 'parabrisas', 'cerraduras_cabina', 'cerraduras_furgon', 'limpiaparabrisas',
+      'insignia_empresa', 'paragolpes', 'luces_posicion', 'luces_bajas', 'luces_altas',
+      'senalizadores', 'luces_retroceso', 'luces_freno', 'luces_alto_ancho', 'cintas_reflectantes',
+      'balizas', 'luz_cabina', 'luces_tablero', 'butacas', 'desempanador',
+      'cinturones_seguridad', 'matafuegos_chk', 'botiquin', 'bocina', 'fajas_sujecion',
+      'separador', 'pala_hidraulica', 'llave_comandos_pala', 'control_comando_pala', 'liquido_refrigerante',
+      'liquido_hidraulico', 'liquido_frenos', 'aceite_motor', 'cabina_y_furgon'
+    ];
+
+    function buildChecklistMap(fallaKeys) {
+      var map = {};
+      allChecklistKeys.forEach(function (k) {
+        map[k] = 'OK';
+      });
+      (fallaKeys || []).forEach(function (fk) {
+        map[fk] = 'FALLA';
+      });
+      return map;
+    }
+
     var faultTemplates = [
       {
-        rubros: { frenos: 'PENDIENTE', luces_opticas: 'PENDIENTE' },
-        obsMec: 'Frenos: Cambio de cintas y regulación pulmón eje trasero | Luces y Ópticas: Faro bajo delantero derecho quemado',
-        obsDoc: ''
+        fallas: ['sistema_frenos', 'luces_bajas'],
+        obsMec: 'Reporte conductor: regulación pedal de freno y luz baja derecha.'
       },
       {
-        rubros: { tren_delantero: 'REVISAR', amortiguadores: 'PENDIENTE' },
-        obsMec: 'Tren Delantero y Dirección: Juego en extremo de dirección y alineación | Amortiguadores: Buje amortiguador delantero desgastado',
-        obsDoc: ''
+        fallas: ['neumaticos', 'vigia'],
+        obsMec: 'Reporte conductor: desgaste cubierta delantera y pérdida en acople Vigía.'
       },
       {
-        rubros: { motor_inyeccion: 'REVISAR', refrigeracion: 'PENDIENTE', aceite: 'CONTROLAR' },
-        obsMec: 'Motor e Inyección: Limpieza inyectores cilindro 2 y 4 | Refrigeración: Manguera inferior radiador transpirada | Aceite: Reposición 1.5L',
-        obsDoc: ''
+        fallas: ['liquido_refrigerante', 'aceite_motor'],
+        obsMec: 'Reporte conductor: nivel bajo en depósito refrigerante y reposición aceite.'
       },
       {
-        rubros: { espejos: 'ROTO', levantavidrios_puertas: 'PENDIENTE' },
-        obsMec: 'Espejos: Espejo gran angular lado acompañante rajado | Levantavidrios y Puertas: Máquina levantavidrios puerta chofer trabada',
-        obsDoc: ''
+        fallas: ['espejos_retrovisores', 'limpiaparabrisas'],
+        obsMec: 'Reporte conductor: espejo acompañante fisurado y escobilla gastada.'
       },
       {
-        rubros: { retenes_diferencial: 'PENDIENTE' },
-        obsMec: 'Retenes y Diferencial: Transpiración en retén de maza dual trasera izquierda',
-        obsDoc: ''
+        fallas: ['pala_hidraulica', 'control_comando_pala'],
+        obsMec: 'Reporte conductor: botonera de pala hidráulica con falso contacto.'
       },
       {
-        rubros: { anulacion_urea: 'REVISAR', cableado_suelto: 'PENDIENTE', sensor_giro: 'FALLA' },
-        obsMec: 'Anulación de Urea: Revisar módulo emulador Arla | Control de Cableado Suelto: Precintar ramal chasis trasero | Sensor de Giro: Calibrar ángulo dirección',
-        obsDoc: ''
+        fallas: ['butacas', 'luces_tablero'],
+        obsMec: 'Reporte conductor: amortiguación butaca conductor y testigo tablero.'
       },
       {
-        rubros: { intercooler: 'REVISAR', servicio_mantenimiento: 'PENDIENTE' },
-        obsMec: 'Intercooler: Abrazadera manguera turbo floja | Servicio de Mantenimiento: Cambio filtros aire y combustible pendiente',
-        obsDoc: ''
+        fallas: ['fajas_sujecion'],
+        obsMec: 'Reporte conductor: reponer 1 faja de sujeción de carros.'
       },
       {
-        rubros: { otros_arreglos: 'PENDIENTE', luces_opticas: 'REVISAR' },
-        obsMec: 'Otros Arreglos: Burlete portón trasero furgón despegado | Luces y Ópticas: Luz de gálibo superior izquierda sin contacto',
-        obsDoc: ''
+        fallas: ['cerraduras_furgon', 'cintas_reflectantes'],
+        obsMec: 'Reporte conductor: falleba trasera furgón dura y cinta lateral despegada.'
       },
       {
-        rubros: { tren_delantero: 'PENDIENTE' },
-        obsMec: 'Tren Delantero y Dirección: Service tren delantero y engrase punta de eje',
-        obsDoc: 'Patente rota + Service tren delantero'
+        fallas: ['patentes', 'paragolpes'],
+        obsMec: 'Reporte conductor: soporte de patente delantera golpeado.'
       }
     ];
 
@@ -303,82 +317,76 @@ window.DemoFleetData = (function () {
       var proxServiceKm = kmUltService + 15000;
       var kmActual = kmUltService + 3200 + Math.floor(rng() * 8800); // Por defecto AL DÍA (faltan > 3000 km)
 
-      var rubros = {};
+      var checklist = buildChecklistMap([]);
       var obsMec = '';
       var estadoServiceSheet = 'AL DÍA';
-      var estadoMant = 'ÓPTIMO';
-      var cantArreglos = 0;
+      var estadoMant = 'OK';
+      var cantFallas = 0;
 
       var mecRoll = rng();
       var mecProfile = curated ? curated.mecProfile : (
         docProfile === 'fuera_servicio' ? 'fuera_servicio_mec' :
-        mecRoll < 0.54 ? 'optimo' :
-        mecRoll < 0.71 ? 'prox_service' :
-        mecRoll < 0.85 ? 'falla_moderada' :
+        mecRoll < 0.62 ? 'optimo' :
+        mecRoll < 0.72 ? 'prox_service' :
+        mecRoll < 0.88 ? 'falla_moderada' :
         'falla_critica'
       );
 
       if (mecProfile === 'optimo') {
         estadoServiceSheet = 'AL DÍA';
-        estadoMant = 'SIN NOVEDADES';
+        estadoMant = 'OK';
       } else if (mecProfile === 'prox_service') {
-        kmActual = proxServiceKm - (450 + Math.floor(rng() * 1450)); // Restan entre 450 y 1900 km
+        kmActual = proxServiceKm - (450 + Math.floor(rng() * 1450));
         estadoServiceSheet = 'PRÓX. SERVICE';
-        estadoMant = 'SERVICE PRÓXIMO';
+        estadoMant = 'OK';
       } else if (mecProfile === 'patente_y_tren') {
-        kmActual = proxServiceKm + 1420; // Service vencido además
+        kmActual = proxServiceKm + 1420;
         estadoServiceSheet = 'SERVICE VENCIDO';
-        rubros = { servicio_mantenimiento: 'VENCIDO', tren_delantero: 'PENDIENTE' };
-        obsMec = 'Servicio de Mantenimiento: Service 15.000 km excedido | Tren Delantero y Dirección: Cambio extremos dirección y alineación';
-        cantArreglos = 2;
-        estadoMant = 'REQUIERE INTERVENCIÓN';
+        checklist = buildChecklistMap(['patentes', 'paragolpes', 'neumaticos']);
+        obsMec = 'Checklist conductor: Patentes, Paragolpes y Neumáticos con FALLA.';
+        cantFallas = 3;
+        estadoMant = 'CON FALLAS';
       } else if (mecProfile === 'frenos_y_luces') {
-        rubros = { frenos: 'PENDIENTE', luces_opticas: 'PENDIENTE' };
-        obsMec = 'Frenos: Regulación y cambio cintas eje trasero | Luces y Ópticas: Óptica baja derecha y giro lateral sin funcionar';
-        cantArreglos = 2;
-        estadoMant = 'CON NOVEDADES';
+        checklist = buildChecklistMap(['sistema_frenos', 'luces_bajas', 'senalizadores']);
+        obsMec = 'Checklist conductor: Sistema de Frenos, Luces bajas y Señalizadores en FALLA.';
+        cantFallas = 3;
+        estadoMant = 'CON FALLAS';
       } else if (mecProfile === 'critico_motor_dif') {
         kmActual = proxServiceKm + 2650;
         estadoServiceSheet = 'SERVICE VENCIDO';
-        rubros = {
-          motor_inyeccion: 'CRÍTICO',
-          refrigeracion: 'PENDIENTE',
-          retenes_diferencial: 'PENDIENTE',
-          frenos: 'REVISAR'
-        };
-        obsMec = 'Motor e Inyección: Falla inyector cilindro 3 | Refrigeración: Pérdida leve en depósito expansor | Retenes y Diferencial: Retén piñón diferencial transpirado | Frenos: Controlar desgaste campanas';
-        cantArreglos = 4;
-        estadoMant = 'URGENTE TALLER';
+        checklist = buildChecklistMap(['liquido_refrigerante', 'aceite_motor', 'fugas_aire_liquidos', 'pala_hidraulica']);
+        obsMec = 'Checklist conductor: Fugas, fluidos de motor y pala hidráulica en FALLA.';
+        cantFallas = 4;
+        estadoMant = 'CON FALLAS';
       } else if (mecProfile === 'cabina_urea') {
         kmActual = proxServiceKm - 1150;
         estadoServiceSheet = 'PRÓX. SERVICE';
-        rubros = { espejos: 'ROTO', anulacion_urea: 'REVISAR' };
-        obsMec = 'Espejos: Carcasa espejo retrovisor derecho fisurada | Anulación de Urea: Testigo Arla intermitente en tablero';
-        cantArreglos = 2;
-        estadoMant = 'CON NOVEDADES';
+        checklist = buildChecklistMap(['espejos_retrovisores']);
+        obsMec = 'Checklist conductor: Espejo retrovisor con FALLA.';
+        cantFallas = 1;
+        estadoMant = 'CON FALLAS';
       } else if (mecProfile === 'falla_moderada') {
         var tplMod = faultTemplates[Math.floor(rng() * faultTemplates.length)];
-        rubros = Object.assign({}, tplMod.rubros);
+        checklist = buildChecklistMap(tplMod.fallas);
         obsMec = tplMod.obsMec;
-        if (tplMod.obsDoc && !obsDoc) obsDoc = tplMod.obsDoc;
-        cantArreglos = Object.keys(rubros).length;
+        cantFallas = tplMod.fallas.length;
         if (rng() < 0.35) {
           kmActual = proxServiceKm - (500 + Math.floor(rng() * 1300));
           estadoServiceSheet = 'PRÓX. SERVICE';
         }
-        estadoMant = 'CON NOVEDADES';
+        estadoMant = 'CON FALLAS';
       } else if (mecProfile === 'falla_critica' || mecProfile === 'fuera_servicio_mec') {
         var tplCrit1 = faultTemplates[Math.floor(rng() * 5)];
         var tplCrit2 = faultTemplates[5 + Math.floor(rng() * (faultTemplates.length - 5))];
-        rubros = Object.assign({}, tplCrit1.rubros, tplCrit2.rubros);
+        var mergedFallas = tplCrit1.fallas.concat(tplCrit2.fallas);
+        checklist = buildChecklistMap(mergedFallas);
         obsMec = tplCrit1.obsMec + ' | ' + tplCrit2.obsMec;
         if (rng() < 0.55) {
           kmActual = proxServiceKm + (600 + Math.floor(rng() * 2800));
           estadoServiceSheet = 'SERVICE VENCIDO';
-          rubros.servicio_mantenimiento = 'VENCIDO';
         }
-        cantArreglos = Object.keys(rubros).length;
-        estadoMant = 'URGENTE TALLER';
+        cantFallas = mergedFallas.length;
+        estadoMant = 'CON FALLAS';
       }
 
       var kmRestantes = proxServiceKm - kmActual;
@@ -419,8 +427,10 @@ window.DemoFleetData = (function () {
           proxServiceKm: proxServiceKm,
           kmRestantesService: kmRestantes,
           estadoServiceSheet: estadoServiceSheet,
-          rubros: rubros,
-          cantArreglos: cantArreglos,
+          checklist: checklist,
+          rubros: checklist,
+          cantFallas: cantFallas,
+          cantArreglos: cantFallas,
           estadoMantenimiento: estadoMant,
           observacionesMec: obsMec
         }

@@ -165,13 +165,13 @@
           </div>
 
           <div class="control-group">
-            <label class="control-caption" for="mecFilterSelect">Estado Mecánico</label>
+            <label class="control-caption" for="mecFilterSelect">Estado Mecánico (Checklist)</label>
             <select id="mecFilterSelect" class="apple-select">
               <option value="ALL">Todos los niveles</option>
-              <option value="ALERTA">● Con alertas o service</option>
-              <option value="ROJO">● Crítico / Con roturas o serv. venc.</option>
-              <option value="AMBAR">● Leve / Próximo service</option>
-              <option value="OPTIMO">○ Óptimo (Boceto blanco)</option>
+              <option value="ALERTA">● Con alguna FALLA</option>
+              <option value="ROJO">● Crítico / Fallas en ROJO</option>
+              <option value="AMBAR">● Falla leve (1–2 ítems)</option>
+              <option value="OPTIMO">○ Sano · Todo OK (Boceto blanco)</option>
             </select>
           </div>
 
@@ -205,11 +205,11 @@
           </div>
           <span class="legend-sep" aria-hidden="true">|</span>
           <div class="legend-block">
-            <span class="legend-title">Camión vista aérea (Mecánica):</span>
-            <span class="legend-item"><i class="swatch-truck sw-white"></i> Blanco = Impecable</span>
-            <span class="legend-item"><i class="swatch-truck sw-amber"></i> Ámbar = Próx. Service / Leve</span>
-            <span class="legend-item"><i class="swatch-truck sw-orange"></i> Naranja = Moderado</span>
-            <span class="legend-item"><i class="swatch-truck sw-red"></i> Rojo = Fallas / Serv. Vencido</span>
+            <span class="legend-title">Camión vista aérea (Checklist OK / FALLA):</span>
+            <span class="legend-item"><i class="swatch-truck sw-white"></i> Blanco = Sano (OK)</span>
+            <span class="legend-item"><i class="swatch-truck sw-amber"></i> Ámbar = 1 Falla leve</span>
+            <span class="legend-item"><i class="swatch-truck sw-orange"></i> Naranja = 2 Fallas</span>
+            <span class="legend-item"><i class="swatch-truck sw-red"></i> Rojo = Fallas críticas / múltiples</span>
           </div>
         </div>
 
@@ -277,11 +277,13 @@
         <section class="modal-col modal-col-left" aria-label="Diagnóstico Visual Mecánico">
           <div class="col-section-header">
             <div>
-              <h3>Diagnóstico Visual Mecánico</h3>
-              <p class="col-subtitle">Boceto técnico Atego: se iluminan en <strong class="text-red">ROJO</strong> los sistemas con roturas o intervención</p>
+              <h3>Diagnóstico Visual Mecánico (44 Ítems)</h3>
+              <p class="col-subtitle">Boceto técnico Atego: se iluminan en <strong class="text-red">ROJO</strong> los ítems con <strong>FALLA</strong> (<strong>OK</strong> = sano)</p>
             </div>
-            <span id="modalMechStatusBadge" class="status-pill">Óptimo</span>
+            <span id="modalMechStatusBadge" class="status-pill">Sano (OK)</span>
           </div>
+
+          <div class="checklist-counters-strip" id="modalChecklistCountersStrip"></div>
 
           <!-- Escenario del Boceto Interactivo 3/4 Mercedes-Benz Atego -->
           <div class="atego-stage-card">
@@ -298,15 +300,16 @@
             <!-- Renderizado por app.js -->
           </div>
 
-          <!-- Lista estructurada explicando qué tiene roto o intervenido cada zona en rojo -->
+          <!-- Lista estructurada explicando qué ítems tienen FALLA en cada zona en rojo -->
           <div class="mech-breakdown-section">
             <div class="subhead-row">
-              <h4>Detalle de Sistemas Afectados e Intervenciones</h4>
-              <span id="modalFaultCountLabel" class="muted-count">0 novedades</span>
+              <h4>Detalle de Ítems en FALLA por Zona</h4>
+              <span id="modalFaultCountLabel" class="muted-count">0 fallas</span>
             </div>
             <div id="modalMechIssuesList" class="mech-issues-list">
               <!-- Renderizado por app.js -->
             </div>
+            <div id="modalFullChecklistContainer"></div>
           </div>
         </section>
 

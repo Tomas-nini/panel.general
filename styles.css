@@ -1434,6 +1434,7 @@ select {
 }
 
 .atego-zone.is-broken .zone-detail-fill,
+.atego-zone.is-broken .zone-interior,
 .atego-zone.is-broken .zone-wheel-rim,
 .atego-zone.is-broken .zone-lamp-housing {
   fill: #FFB3AE;
@@ -1507,6 +1508,7 @@ select {
 .atego-zone.is-broken.is-focused .zone-surface,
 .atego-zone.is-broken.is-focused .zone-grille,
 .atego-zone.is-broken.is-focused .zone-wheel-tire,
+.atego-zone.is-broken.is-focused .zone-interior,
 .atego-zone.is-broken.is-focused .zone-glass {
   fill: #FF9F99;
   stroke: #B8000C;
@@ -1691,6 +1693,107 @@ select {
   color: #14632B;
   font-size: 0.84rem;
   font-weight: 600;
+}
+
+/* Resumen de contadores y grilla desplegable de los 44 ítems (OK / FALLA) */
+.checklist-counters-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.checklist-full-details {
+  margin-top: 4px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: #FAFAFC;
+  overflow: hidden;
+}
+
+.checklist-full-details summary {
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.checklist-full-details summary:hover {
+  color: var(--text-primary);
+  background: #F4F4F8;
+}
+
+.checklist-items-grid {
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--border-hairline);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  max-height: 290px;
+  overflow-y: auto;
+  background: #FFFFFF;
+}
+
+.chk-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-hairline);
+  font-size: 0.74rem;
+}
+
+.chk-row.is-falla {
+  background: #FFF1F0;
+  border-color: rgba(255, 59, 48, 0.35);
+}
+
+.chk-row.is-ok {
+  background: #F5FBF7;
+  border-color: rgba(52, 199, 89, 0.22);
+}
+
+.chk-name {
+  font-weight: 500;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chk-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.chk-badge.b-falla {
+  background: var(--apple-red);
+  color: #FFFFFF;
+}
+
+.chk-badge.b-ok {
+  background: var(--apple-green-soft);
+  color: var(--apple-green-dark);
+}
+
+.chk-badge.b-empty {
+  background: #EFEFF4;
+  color: #8E8E93;
+}
+
+@media (max-width: 640px) {
+  .checklist-items-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ==========================================================================
