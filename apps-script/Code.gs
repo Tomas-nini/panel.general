@@ -109,6 +109,10 @@ function doGet(e) {
   if (e && e.parameter && e.parameter.module === 'siniestros') {
     return SiniestrosModule.handleGet(e);
   }
+  // Módulo Conductores (Conductores.gs): ?module=conductores&action=list
+  if (e && e.parameter && e.parameter.module === 'conductores') {
+    return conductoresHandleGet_(e);
+  }
   try {
     var payload = buildFleetPayload_();
     var jsonString = JSON.stringify(payload);
@@ -275,7 +279,10 @@ function doPost(e) {
     var result;
     lock.waitLock(20000);
 
-    if (body.action === 'setFueraServicio') {
+    if (body.module === 'conductores') {
+      // Módulo Conductores (Conductores.gs): action 'update' | 'add'
+      result = conductoresHandlePost_(ss, body);
+    } else if (body.action === 'setFueraServicio') {
       if (!Array.isArray(body.dominios) || body.dominios.length > 500) throw new Error('Lista inválida.');
       result = { fueraServicioManual: writeFueraServicioList_(ss, body.dominios) };
     } else if (body.action === 'setRtoTracking') {
