@@ -3,95 +3,97 @@
  * PANEL DE FLOTA MERCEDES-BENZ ATEGO — Google Apps Script Web App API (Code.gs)
  * ============================================================================
  *
- * INSTRUCCIONES PARA APLICAR LOS 44 ÍTEMS (OK / FALLA) Y ACTUALIZAR LA API:
- * 1. En tu Google Sheet maestro (1-7_oVBWSjl-7opbcGPUUhook96CA1rXx7Qpl8Bm3s1g),
- *    abrí: Extensiones -> Apps Script.
- * 2. Reemplazá todo el contenido de `Code.gs` por este código y guardá (Ctrl+S).
- * 3. Arriba en la barra del editor de Apps Script, elegí en el desplegable de funciones:
- *    `aplicarChecklist44ItemsEnSheet` y presioná "Ejecutar" (1 sola vez).
- *    -> Eso transformará automáticamente la pestaña "Estado de Flota" dejando intacto
- *       Kilometraje/Service (Cols A..J) y configurando las 44 columnas (Cols K..BB) con
- *       desplegables "OK" / "FALLA", colores rojo/verde y fórmulas de conteo de fallas.
- * 4. Luego hacé clic en "Implementar" -> "Gestionar implementaciones" -> ícono lápiz (Editar)
- *    -> Versión: "Nueva versión" -> "Implementar" (así se mantiene la misma URL `/exec`).
+ * ARQUITECTURA DE CONEXIÓN AUTOMÁTICA ENTRE LAS 2 PLANILLAS:
+ * - Planilla Maestra (Documentación + Km/Service + Estado de Flota):
+ *     ID: 1-7_oVBWSjl-7opbcGPUUhook96CA1rXx7Qpl8Bm3s1g
+ * - Planilla Automática de Formularios Diarios de Conductores (pestaña "Checklists"):
+ *     ID: 1UGvMd_SLmtNkALii9HODxHhrRebNHZPzOh56QGGT7hY
+ *
+ * FUNCIONAMIENTO AUTOMÁTICO:
+ * - La pestaña `Sync Checklists` trae en vivo todas las cargas del formulario mediante un único
+ *   `=IMPORTRANGE("1UGvMd_SLmtNkALii9HODxHhrRebNHZPzOh56QGGT7hY"; "Checklists!A1:BC5000")`.
+ * - En `Estado de Flota`, cada camión filtra por su `Dominio` en `Sync Checklists`, ordena por
+ *   `Timestamp` (fecha y hora exacta) descendente —tomando SIEMPRE la última fecha cargada—
+ *   y completa automáticamente `OK` o `FALLA` en los 44 ítems (`Cols K..BB`).
  */
 
 // ID del Google Sheet maestro
 var SPREADSHEET_ID = '1-7_oVBWSjl-7opbcGPUUhook96CA1rXx7Qpl8Bm3s1g';
 
-// Opcional: si más adelante querés leer también en directo la planilla donde caen las respuestas
-// diarias del Google Form de conductores, pegá aquí su Spreadsheet ID (dejar "" si ya se vuelca en Estado de Flota).
-var FORM_CHECKLIST_SPREADSHEET_ID = '';
+// ID del Google Sheet automático donde ingresan los formularios diarios de los conductores
+var FORM_CHECKLIST_SPREADSHEET_ID = '1UGvMd_SLmtNkALii9HODxHhrRebNHZPzOh56QGGT7hY';
+var FORM_CHECKLIST_TAB_NAME = 'Checklists';
 
 var SHEET_NAMES = {
   POLIZAS: 'Fichas Pólizas',
   MECANICA: 'Estado de Flota',
   RESUMEN: 'Resumen',
-  BASES_OPCIONAL: 'Bases'
+  BASES_OPCIONAL: 'Bases',
+  SYNC_CHECKLISTS: 'Sync Checklists',
+  FUERA_SERVICIO: 'Fuera de Servicio'
 };
 
 // Catálogo exacto de los 44 ítems del Checklist Diario de Conductores (Cols K..BB = índices 10..53)
 var CHECKLIST_44_SCHEMA = [
-  { key: 'sistema_frenos',          label: 'Sistema de Frenos',                col: 10 }, // K
-  { key: 'fugas_aire_liquidos',     label: 'Fugas de Aire o Líquidos',         col: 11 }, // L
-  { key: 'vigia',                   label: 'Vigía',                            col: 12 }, // M
-  { key: 'espejos_retrovisores',    label: 'Espejos Retrovisores',             col: 13 }, // N
-  { key: 'cabina',                  label: 'Cabina',                           col: 14 }, // O
-  { key: 'estado_furgon',           label: 'Estado Furgón',                    col: 15 }, // P
-  { key: 'patentes',                label: 'Patentes',                         col: 16 }, // Q
-  { key: 'neumaticos',              label: 'Neumáticos delanteros y traseros', col: 17 }, // R
-  { key: 'crique_llave',            label: 'Crique y llave',                   col: 18 }, // S
-  { key: 'conos_reflectivos',       label: 'Conos reflectivos',                col: 19 }, // T
-  { key: 'rueda_auxilio',           label: 'Rueda de auxilio',                 col: 20 }, // U
-  { key: 'parabrisas',              label: 'Parabrisas',                       col: 21 }, // V
-  { key: 'cerraduras_cabina',       label: 'Cerraduras cabina',                col: 22 }, // W
-  { key: 'cerraduras_furgon',       label: 'Cerraduras furgón',                col: 23 }, // X
-  { key: 'limpiaparabrisas',        label: 'Limpiaparabrisas',                 col: 24 }, // Y
-  { key: 'insignia_empresa',        label: 'Insignia empresa y otras',         col: 25 }, // Z
-  { key: 'paragolpes',              label: 'Paragolpes',                       col: 26 }, // AA
-  { key: 'luces_posicion',          label: 'Luces de posición',                col: 27 }, // AB
-  { key: 'luces_bajas',             label: 'Luces bajas',                      col: 28 }, // AC
-  { key: 'luces_altas',             label: 'Luces altas',                      col: 29 }, // AD
-  { key: 'senalizadores',           label: 'Señalizadores IZQ y DER',          col: 30 }, // AE
-  { key: 'luces_retroceso',         label: 'Luces de retroceso',               col: 31 }, // AF
-  { key: 'luces_freno',             label: 'Luces de freno',                   col: 32 }, // AG
-  { key: 'luces_alto_ancho',        label: 'Luces de alto y ancho',            col: 33 }, // AH
-  { key: 'cintas_reflectantes',     label: 'Cintas reflectantes',              col: 34 }, // AI
-  { key: 'balizas',                 label: 'Balizas',                          col: 35 }, // AJ
-  { key: 'luz_cabina',              label: 'Luz de cabina',                    col: 36 }, // AK
-  { key: 'luces_tablero',           label: 'Luces de tablero',                 col: 37 }, // AL
-  { key: 'butacas',                 label: 'Butacas',                          col: 38 }, // AM
-  { key: 'desempanador',            label: 'Desempañador parabrisas',          col: 39 }, // AN
-  { key: 'cinturones_seguridad',    label: 'Cinturones de seguridad',          col: 40 }, // AO
-  { key: 'matafuegos_chk',          label: 'Matafuegos',                       col: 41 }, // AP
-  { key: 'botiquin',                label: 'Botiquín',                         col: 42 }, // AQ
-  { key: 'bocina',                  label: 'Bocina',                           col: 43 }, // AR
-  { key: 'fajas_sujecion',          label: 'Fajas de sujeción de carros',      col: 44 }, // AS
-  { key: 'separador',               label: 'Separador',                        col: 45 }, // AT
-  { key: 'pala_hidraulica',         label: 'Pala hidráulica',                  col: 46 }, // AU
-  { key: 'llave_comandos_pala',     label: 'Llave de comandos de pala',        col: 47 }, // AV
-  { key: 'control_comando_pala',    label: 'Control de comando de pala',       col: 48 }, // AW
-  { key: 'liquido_refrigerante',    label: 'Líquido refrigerante',             col: 49 }, // AX
-  { key: 'liquido_hidraulico',      label: 'Líquido hidráulico',               col: 50 }, // AY
-  { key: 'liquido_frenos',          label: 'Líquido de frenos',                col: 51 }, // AZ
-  { key: 'aceite_motor',            label: 'Aceite de motor',                  col: 52 }, // BA
-  { key: 'cabina_y_furgon',         label: 'Cabina y furgón',                  col: 53 }  // BB
+  { key: 'sistema_frenos',          label: 'Sistema de Frenos',                aliases: [],                        col: 10 }, // K
+  { key: 'fugas_aire_liquidos',     label: 'Fugas de Aire o Líquidos',         aliases: [],                        col: 11 }, // L
+  { key: 'vigia',                   label: 'Vigía',                            aliases: [],                        col: 12 }, // M
+  { key: 'espejos_retrovisores',    label: 'Espejos Retrovisores',             aliases: [],                        col: 13 }, // N
+  { key: 'cabina',                  label: 'Cabina',                           aliases: ['Carrocería Cabina'],     col: 14 }, // O
+  { key: 'estado_furgon',           label: 'Estado Furgón',                    aliases: [],                        col: 15 }, // P
+  { key: 'patentes',                label: 'Patentes',                         aliases: [],                        col: 16 }, // Q
+  { key: 'neumaticos',              label: 'Neumáticos delanteros y traseros', aliases: [],                        col: 17 }, // R
+  { key: 'crique_llave',            label: 'Crique y llave',                   aliases: ['Crique y llave cruz'],   col: 18 }, // S
+  { key: 'conos_reflectivos',       label: 'Conos reflectivos',                aliases: [],                        col: 19 }, // T
+  { key: 'rueda_auxilio',           label: 'Rueda de auxilio',                 aliases: [],                        col: 20 }, // U
+  { key: 'parabrisas',              label: 'Parabrisas',                       aliases: [],                        col: 21 }, // V
+  { key: 'cerraduras_cabina',       label: 'Cerraduras cabina',                aliases: [],                        col: 22 }, // W
+  { key: 'cerraduras_furgon',       label: 'Cerraduras furgón',                aliases: [],                        col: 23 }, // X
+  { key: 'limpiaparabrisas',        label: 'Limpiaparabrisas',                 aliases: [],                        col: 24 }, // Y
+  { key: 'insignia_empresa',        label: 'Insignia empresa y otras',         aliases: [],                        col: 25 }, // Z
+  { key: 'paragolpes',              label: 'Paragolpes',                       aliases: [],                        col: 26 }, // AA
+  { key: 'luces_posicion',          label: 'Luces de posición',                aliases: [],                        col: 27 }, // AB
+  { key: 'luces_bajas',             label: 'Luces bajas',                      aliases: [],                        col: 28 }, // AC
+  { key: 'luces_altas',             label: 'Luces altas',                      aliases: [],                        col: 29 }, // AD
+  { key: 'senalizadores',           label: 'Señalizadores IZQ y DER',          aliases: [],                        col: 30 }, // AE
+  { key: 'luces_retroceso',         label: 'Luces de retroceso',               aliases: [],                        col: 31 }, // AF
+  { key: 'luces_freno',             label: 'Luces de freno',                   aliases: [],                        col: 32 }, // AG
+  { key: 'luces_alto_ancho',        label: 'Luces de alto y ancho',            aliases: [],                        col: 33 }, // AH
+  { key: 'cintas_reflectantes',     label: 'Cintas reflectantes',              aliases: [],                        col: 34 }, // AI
+  { key: 'balizas',                 label: 'Balizas',                          aliases: [],                        col: 35 }, // AJ
+  { key: 'luz_cabina',              label: 'Luz de cabina',                    aliases: [],                        col: 36 }, // AK
+  { key: 'luces_tablero',           label: 'Luces de tablero',                 aliases: [],                        col: 37 }, // AL
+  { key: 'butacas',                 label: 'Butacas',                          aliases: [],                        col: 38 }, // AM
+  { key: 'desempanador',            label: 'Desempañador parabrisas',          aliases: [],                        col: 39 }, // AN
+  { key: 'cinturones_seguridad',    label: 'Cinturones de seguridad',          aliases: [],                        col: 40 }, // AO
+  { key: 'matafuegos_chk',          label: 'Matafuegos',                       aliases: [],                        col: 41 }, // AP
+  { key: 'botiquin',                label: 'Botiquín',                         aliases: [],                        col: 42 }, // AQ
+  { key: 'bocina',                  label: 'Bocina',                           aliases: [],                        col: 43 }, // AR
+  { key: 'fajas_sujecion',          label: 'Fajas de sujeción de carros',      aliases: [],                        col: 44 }, // AS
+  { key: 'separador',               label: 'Separador',                        aliases: [],                        col: 45 }, // AT
+  { key: 'pala_hidraulica',         label: 'Pala hidráulica',                  aliases: [],                        col: 46 }, // AU
+  { key: 'llave_comandos_pala',     label: 'Llave de comandos de pala',        aliases: [],                        col: 47 }, // AV
+  { key: 'control_comando_pala',    label: 'Control de comando de pala',       aliases: [],                        col: 48 }, // AW
+  { key: 'liquido_refrigerante',    label: 'Líquido refrigerante',             aliases: [],                        col: 49 }, // AX
+  { key: 'liquido_hidraulico',      label: 'Líquido hidráulico',               aliases: [],                        col: 50 }, // AY
+  { key: 'liquido_frenos',          label: 'Líquido de frenos',                aliases: [],                        col: 51 }, // AZ
+  { key: 'aceite_motor',            label: 'Aceite de motor',                  aliases: [],                        col: 52 }, // BA
+  { key: 'cabina_y_furgon',         label: 'Cabina y furgón',                  aliases: [],                        col: 53 }  // BB
 ];
 
-/**
- * Agrega un menú rápido dentro del Google Sheet para ejecutar la configuración con 1 clic.
- */
 function onOpen() {
   try {
     SpreadsheetApp.getUi()
       .createMenu('Flota Atego')
-      .addItem('Configurar 44 Ítems Checklist (OK / FALLA)', 'aplicarChecklist44ItemsEnSheet')
+      .addItem('Conectar y Configurar 44 Ítems Automáticos (Checklists)', 'aplicarChecklist44ItemsEnSheet')
       .addToUi();
   } catch (_) {}
 }
 
 /**
  * Endpoint HTTP GET principal (JSON / JSONP).
+ * Lee exclusivamente hojas dentro del libro maestro (incluyendo `Sync Checklists` alimentada por IMPORTRANGE)
+ * para no fallar nunca por permisos cruzados entre cuentas de Google en llamadas públicas Web App.
  */
 function doGet(e) {
   try {
@@ -120,13 +122,10 @@ function doGet(e) {
   }
 }
 
-/**
- * Construye el payload completo cruzando "Fichas Pólizas", "Estado de Flota" y "Resumen".
- */
 function buildFleetPayload_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet() || (SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : null);
   if (!ss) {
-    throw new Error('No se pudo abrir el Google Sheet maestro (verificá SPREADSHEET_ID).');
+    throw new Error('No se pudo abrir el Google Sheet maestro.');
   }
   var tz = ss.getSpreadsheetTimeZone() || Session.getScriptTimeZone() || 'America/Argentina/Buenos_Aires';
 
@@ -138,15 +137,26 @@ function buildFleetPayload_() {
   var shMecanica = findSheetFlexible_(ss, [SHEET_NAMES.MECANICA, 'Estado Flota', 'Mantenimiento']);
   var shResumen = findSheetFlexible_(ss, [SHEET_NAMES.RESUMEN]);
   var shBases = findSheetFlexible_(ss, [SHEET_NAMES.BASES_OPCIONAL, 'Asignación Bases', 'Asignacion Bases']);
+  var shSyncChecklists = findSheetFlexible_(ss, [SHEET_NAMES.SYNC_CHECKLISTS, 'Checklists']);
 
   var params = readResumenParams_(shResumen);
   var externalBaseMap = readOptionalBasesSheet_(shBases);
+
+  // 1. Leer Km/Service + estado desde "Estado de Flota"
   var mecanicaByDominio = readEstadoFlota_(shMecanica, tz);
+
+  // 2. Superponer metadatos y última fecha exacta desde la pestaña espejo `Sync Checklists` (cuando IMPORTRANGE ya está activo)
+  var checklistSyncActive = overlayLatestChecklistsFromSheet_(shSyncChecklists, mecanicaByDominio, tz);
+
   var units = readFichasPolizas_(shPolizas, mecanicaByDominio, externalBaseMap, tz);
+
+  // 3. Lista manual de camiones fuera de servicio (pestaña opcional "Fuera de Servicio", col. A = Dominio)
+  var fueraServicioManual = readFueraServicioList_(ss);
 
   return {
     ok: true,
-    schemaVersion: 'checklist-44-ok-falla-v1',
+    schemaVersion: 'checklist-44-auto-sync-v4-fs',
+    checklistSyncActive: checklistSyncActive,
     generatedAt: new Date().toISOString(),
     spreadsheetName: ss.getName(),
     timezone: tz,
@@ -156,30 +166,142 @@ function buildFleetPayload_() {
       flotaPrincipal: units.filter(function (u) { return !u.esFleteBlanco; }).length,
       fletesBlanco: units.filter(function (u) { return u.esFleteBlanco; }).length
     },
+    fueraServicioManual: fueraServicioManual,
     units: units
   };
 }
 
 /**
  * ============================================================================
- * MIGRACIÓN AUTOMÁTICA EN GOOGLE SHEETS: 44 ÍTEMS (OK / FALLA) EN ESTADO DE FLOTA
+ * LISTA MANUAL "FUERA DE SERVICIO"
+ * Pestaña "Fuera de Servicio": A = Dominio, B = Agregado el. Fila 1 = encabezados.
+ * Se edita desde el panel (botón "Fuera de servicio") o a mano en la planilla.
  * ============================================================================
- * Mantiene intactas las columnas A..J (Dominio, Vehículo, Modelo, Km y Service 15.000 km)
- * y reemplaza el bloque de mantenimiento (Cols K en adelante) por los 44 ítems exactos
- * con validación de datos ("OK", "FALLA"), formato condicional rojo/verde y fórmulas.
+ */
+function readFueraServicioList_(ss) {
+  var sh = findSheetFlexible_(ss, [SHEET_NAMES.FUERA_SERVICIO, 'Fuera Servicio', 'Fuera de servicio']);
+  if (!sh) return null; // la pestaña todavía no existe: el panel usa su copia local
+  var lastRow = sh.getLastRow();
+  if (lastRow < 2) return [];
+  var values = sh.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+  var seen = {};
+  var out = [];
+  values.forEach(function (r) {
+    var k = normalizeDominio_(r[0]);
+    if (k && !seen[k]) {
+      seen[k] = true;
+      out.push(k);
+    }
+  });
+  return out;
+}
+
+function writeFueraServicioList_(ss, dominios) {
+  var sh = findSheetFlexible_(ss, [SHEET_NAMES.FUERA_SERVICIO, 'Fuera Servicio', 'Fuera de servicio']);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_NAMES.FUERA_SERVICIO);
+  }
+
+  // Conservar la fecha de alta de los que ya estaban
+  var prevDates = {};
+  var lastRow = sh.getLastRow();
+  if (lastRow >= 2) {
+    sh.getRange(2, 1, lastRow - 1, 2).getDisplayValues().forEach(function (r) {
+      var k = normalizeDominio_(r[0]);
+      if (k) prevDates[k] = r[1];
+    });
+  }
+
+  var seen = {};
+  var clean = [];
+  (dominios || []).forEach(function (d) {
+    var k = normalizeDominio_(d);
+    if (k && !seen[k] && k.length <= 12) {
+      seen[k] = true;
+      clean.push(k);
+    }
+  });
+  clean.sort();
+
+  var today = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy');
+  var rows = [['Dominio', 'Agregado el']].concat(clean.map(function (k) {
+    return [k, prevDates[k] || today];
+  }));
+
+  sh.clearContents();
+  sh.getRange(1, 1, rows.length, 2).setNumberFormat('@').setValues(rows);
+  sh.getRange(1, 1, 1, 2).setFontWeight('bold');
+  sh.setFrozenRows(1);
+  return clean;
+}
+
+/**
+ * Endpoint HTTP POST (escritura mínima): solo actualiza la lista "Fuera de Servicio".
+ * Body (text/plain): {"action":"setFueraServicio","dominios":["AA714WI", ...]}
+ */
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  try {
+    var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (body.action !== 'setFueraServicio' || !Array.isArray(body.dominios)) {
+      throw new Error('Acción no soportada.');
+    }
+    if (body.dominios.length > 500) {
+      throw new Error('Demasiados dominios.');
+    }
+    lock.waitLock(15000);
+    var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+    var saved = writeFueraServicioList_(ss, body.dominios);
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: true, fueraServicioManual: saved, savedAt: new Date().toISOString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService
+      .createTextOutput(JSON.stringify({ ok: false, error: err && err.message ? err.message : String(err) }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    try { lock.releaseLock(); } catch (ignore) {}
+  }
+}
+
+/**
+ * ============================================================================
+ * CONFIGURACIÓN AUTOMÁTICA EN 1 CLIC (CON DETECCIÓN DE SEPARADOR `;` vs `,`)
+ * ============================================================================
  */
 function aplicarChecklist44ItemsEnSheet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+
+  // PASO 1: Crear o actualizar la pestaña espejo "Sync Checklists"
+  var shSync = ss.getSheetByName(SHEET_NAMES.SYNC_CHECKLISTS);
+  if (!shSync) {
+    shSync = ss.insertSheet(SHEET_NAMES.SYNC_CHECKLISTS, ss.getSheets().length);
+  }
+  if (shSync.getMaxColumns() < 55) {
+    shSync.insertColumnsAfter(shSync.getMaxColumns(), 55 - shSync.getMaxColumns());
+  }
+
+  // Detectar automáticamente si el Google Sheet usa ";" (configuración regional Argentina/España) o "," (EE.UU.)
+  var sep = ',';
+  shSync.getRange('A1').setFormula('=IF(1=1,"OK","NO")');
+  SpreadsheetApp.flush();
+  if (shSync.getRange('A1').getDisplayValue() === '#ERROR!') {
+    sep = ';';
+  }
+
+  shSync.clearContents();
+  var targetImportFormula = '=IMPORTRANGE("' + FORM_CHECKLIST_SPREADSHEET_ID + '"' + sep + '"' + FORM_CHECKLIST_TAB_NAME + '!A1:BC5000")';
+  shSync.getRange('A1').setFormula(targetImportFormula);
+
+  // PASO 2: Configurar las 44 columnas (Cols K..BB) + Control (BC..BF) en "Estado de Flota"
   var sh = findSheetFlexible_(ss, [SHEET_NAMES.MECANICA, 'Estado Flota']);
   if (!sh) {
     throw new Error('No se encontró la hoja "Estado de Flota".');
   }
 
-  // Verificar encabezados actuales en fila 2 para saber cuántas columnas tiene el bloque mecánico
   var currentMaxCols = sh.getMaxColumns();
   var row2Headers = sh.getRange(2, 1, 1, currentMaxCols).getDisplayValues()[0];
 
-  // Ubicar dónde empieza hoy la columna de resumen ("Cant. Arreglos" o "Cant. Fallas")
   var summaryStartIdx = -1; // base 0
   for (var c = 10; c < row2Headers.length; c++) {
     var hNorm = normalizeAscii_(row2Headers[c]);
@@ -189,28 +311,22 @@ function aplicarChecklist44ItemsEnSheet() {
     }
   }
 
-  // En la planilla original: K..Z eran 16 rubros (índices 10..25) y AA (índice 26) era "Cant. Arreglos".
-  // Necesitamos 44 columnas de ítems (índices 10..53 => K..BB) y que "Cant. Fallas" quede en BC (índice 54).
   var targetSummaryIdx = 10 + CHECKLIST_44_SCHEMA.length; // 54 (Columna BC, 1-based = 55)
 
   if (summaryStartIdx !== -1 && summaryStartIdx < targetSummaryIdx) {
-    var colsToAdd = targetSummaryIdx - summaryStartIdx; // 54 - 26 = 28 columnas
-    // Insertar antes de la última columna del bloque viejo (ej. después de Col Y = col 25)
-    // para que Google Sheets desplace automáticamente AA..AD -> BC..BF y actualice Resumen!
+    var colsToAdd = targetSummaryIdx - summaryStartIdx;
     var insertAfterCol1Based = Math.max(11, summaryStartIdx);
     sh.insertColumnsAfter(insertAfterCol1Based, colsToAdd);
   } else if (sh.getMaxColumns() < 58) {
     sh.insertColumnsAfter(sh.getMaxColumns(), 58 - sh.getMaxColumns());
   }
 
-  // Romper merges previos en fila 1 desde Col K hasta Col BF para rearmar los banners limpios
   sh.getRange(1, 11, 1, 48).breakApart();
 
-  // Banner superior K1:BB1 (44 columnas de ítems) y BC1:BE1 (3 columnas de control)
   var bannerChecklist = sh.getRange(1, 11, 1, 44);
   bannerChecklist.merge();
   bannerChecklist
-    .setValue('CHECKLIST DIARIO DE CONDUCTORES — ESTADO MECÁNICO (OK / FALLA)')
+    .setValue('CHECKLIST DIARIO AUTOMÁTICO DE CONDUCTORES — ÚLTIMA FECHA POR UNIDAD (OK / FALLA)')
     .setBackground('#1E293B')
     .setFontColor('#FFFFFF')
     .setFontWeight('bold')
@@ -227,13 +343,11 @@ function aplicarChecklist44ItemsEnSheet() {
     .setHorizontalAlignment('center')
     .setVerticalAlignment('middle');
 
-  // Escribir los 44 encabezados exactos en K2:BB2 y los 4 de control en BC2:BF2
   var itemLabelsRow = CHECKLIST_44_SCHEMA.map(function (it) { return it.label; });
-  var controlLabelsRow = ['Cant.\nFallas', 'Estado\nMecánico', 'Observaciones', '_Orden_Sup'];
+  var controlLabelsRow = ['Cant.\nFallas', 'Estado\nMecánico', 'Últ. Checklist y Comentarios', '_Orden_Sup'];
   var fullRow2 = itemLabelsRow.concat(controlLabelsRow);
 
-  var headerRange = sh.getRange(2, 11, 1, fullRow2.length);
-  headerRange
+  sh.getRange(2, 11, 1, fullRow2.length)
     .setValues([fullRow2])
     .setBackground('#334155')
     .setFontColor('#FFFFFF')
@@ -243,16 +357,14 @@ function aplicarChecklist44ItemsEnSheet() {
     .setHorizontalAlignment('center')
     .setVerticalAlignment('middle');
 
-  // Ajustar ancho prolijo de las 44 columnas de ítems (K..BB = cols 11..54) y control (BC..BE)
   sh.setColumnWidths(11, 44, 96);
-  sh.setColumnWidth(55, 78);  // BC: Cant. Fallas
-  sh.setColumnWidth(56, 125); // BD: Estado Mecánico
-  sh.setColumnWidth(57, 260); // BE: Observaciones
+  sh.setColumnWidth(55, 78);
+  sh.setColumnWidth(56, 125);
+  sh.setColumnWidth(57, 300);
 
   var lastDataRow = Math.max(sh.getLastRow(), 139);
   var colADisp = sh.getRange(3, 1, lastDataRow - 2, 2).getDisplayValues();
 
-  // Detectar fila separadora "Fletes BLANCO" (normalmente fila 132) para no pisarla
   var separatorRow = -1;
   for (var i = 0; i < colADisp.length; i++) {
     var rNum = i + 3;
@@ -263,75 +375,71 @@ function aplicarChecklist44ItemsEnSheet() {
     }
   }
 
-  // Limpiar fechas viejas de reparaciones en K3:BB (solo valores, respetando fila separadora)
-  // y aplicar formato texto centrado + desplegable "OK" / "FALLA"
-  var dvRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(['OK', 'FALLA'], true)
-    .setAllowInvalid(false)
-    .build();
-
-  var rangesToSetup = [];
   if (separatorRow > 3) {
-    rangesToSetup.push(sh.getRange(3, 11, separatorRow - 3, 44));
+    sh.getRange(3, 11, separatorRow - 3, 44).clearContent().clearDataValidations().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontWeight('bold');
     if (lastDataRow > separatorRow) {
-      rangesToSetup.push(sh.getRange(separatorRow + 1, 11, lastDataRow - separatorRow, 44));
+      sh.getRange(separatorRow + 1, 11, lastDataRow - separatorRow, 44).clearContent().clearDataValidations().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontWeight('bold');
     }
   } else {
-    rangesToSetup.push(sh.getRange(3, 11, lastDataRow - 2, 44));
+    sh.getRange(3, 11, lastDataRow - 2, 44).clearContent().clearDataValidations().setHorizontalAlignment('center').setVerticalAlignment('middle').setFontWeight('bold');
   }
 
-  for (var rngIdx = 0; rngIdx < rangesToSetup.length; rngIdx++) {
-    var rg = rangesToSetup[rngIdx];
-    // Limpiar únicamente celdas que NO sean ya "OK" o "FALLA" (ej. fechas viejas 07/07/2026)
-    var curVals = rg.getDisplayValues();
-    var cleanedVals = [];
-    for (var rr = 0; rr < curVals.length; rr++) {
-      var newRow = [];
-      for (var cc = 0; cc < curVals[rr].length; cc++) {
-        var cellTxt = cleanStr_(curVals[rr][cc]).toUpperCase();
-        newRow.push((cellTxt === 'OK' || cellTxt === 'FALLA') ? cellTxt : '');
-      }
-      cleanedVals.push(newRow);
-    }
-    rg.setNumberFormat('@');
-    rg.setValues(cleanedVals);
-    rg.setDataValidation(dvRule);
-    rg.setHorizontalAlignment('center');
-    rg.setVerticalAlignment('middle');
-    rg.setFontWeight('bold');
-  }
-
-  // Escribir fórmulas de control en BC (Cant. Fallas), BD (Estado Mecánico) y BF (_Orden_Sup)
+  var s = sep;
   for (var row = 3; row <= lastDataRow; row++) {
     if (row === separatorRow) continue;
     var domCell = cleanStr_(colADisp[row - 3][0]);
     if (!domCell) continue;
 
-    sh.getRange(row, 55).setFormula('=COUNTIF(K' + row + ':BB' + row + ',"FALLA")').setNumberFormat('#,##0').setHorizontalAlignment('center');
-    sh.getRange(row, 56).setFormula(
-      '=IF(ISNUMBER(SEARCH("FUERA DE SERVICIO",BE' + row + ')),"FUERA DE SERVICIO",' +
-      'IF(ISNUMBER(SEARCH("TALLER",BE' + row + ')),"EN TALLER",' +
-      'IF(BC' + row + '>0,"CON FALLAS",IF(COUNTIF(K' + row + ':BB' + row + ',"OK")>0,"OK","SIN CARGA"))))'
-    ).setHorizontalAlignment('center');
+    // K{row}: expande horizontalmente los 44 ítems (K..BB) de la última fecha/hora cargada para ese Dominio
+    var spill44Formula =
+      '=IF($A' + row + '=""' + s + '""' + s +
+      'IFERROR(INDEX(SORT(' +
+      'FILTER(\'Sync Checklists\'!$K$2:$BB' + s + '\'Sync Checklists\'!$D$2:$D=$A' + row + ')' + s +
+      'FILTER(\'Sync Checklists\'!$A$2:$A' + s + '\'Sync Checklists\'!$D$2:$D=$A' + row + ')' + s + 'FALSE' + s +
+      'FILTER(ROW(\'Sync Checklists\'!$A$2:$A)' + s + '\'Sync Checklists\'!$D$2:$D=$A' + row + ')' + s + 'FALSE' +
+      ')' + s + '1' + s + '0)' + s + '""))';
+    sh.getRange(row, 11).setFormula(spill44Formula);
+
+    // BC{row}: Cantidad de ítems en FALLA
+    sh.getRange(row, 55)
+      .setFormula('=COUNTIF(K' + row + ':BB' + row + s + '"FALLA")')
+      .setNumberFormat('#,##0')
+      .setHorizontalAlignment('center');
+
+    // BD{row}: Estado Mecánico general
+    sh.getRange(row, 56)
+      .setFormula(
+        '=IF(ISNUMBER(SEARCH("FUERA DE SERVICIO"' + s + 'BE' + row + '))' + s + '"FUERA DE SERVICIO"' + s +
+        'IF(BC' + row + '>0' + s + '"CON FALLAS"' + s + 'IF(COUNTIF(K' + row + ':BB' + row + s + '"OK")>0' + s + '"OK"' + s + '"SIN CARGA")))'
+      )
+      .setHorizontalAlignment('center');
+
+    // BE{row}: Resumen automático del último control (Resultado + Comentario del conductor + Chofer)
+    var obsFormula =
+      '=IF($A' + row + '=""' + s + '""' + s +
+      'IFERROR(INDEX(SORT(' +
+      'FILTER(\'Sync Checklists\'!$H$2:$H&IF(\'Sync Checklists\'!$J$2:$J=""' + s + '""' + s + '" — "&\'Sync Checklists\'!$J$2:$J)&" ("&\'Sync Checklists\'!$G$2:$G&")"' + s + '\'Sync Checklists\'!$D$2:$D=$A' + row + ')' + s +
+      'FILTER(\'Sync Checklists\'!$A$2:$A' + s + '\'Sync Checklists\'!$D$2:$D=$A' + row + ')' + s + 'FALSE' + s +
+      'FILTER(ROW(\'Sync Checklists\'!$A$2:$A)' + s + '\'Sync Checklists\'!$D$2:$D=$A' + row + ')' + s + 'FALSE' +
+      ')' + s + '1' + s + '1)' + s + '""))';
+    sh.getRange(row, 57).setFormula(obsFormula);
 
     if (separatorRow === -1 || row < separatorRow) {
-      sh.getRange(row, 58).setFormula('=IF(OR(J' + row + '="SERVICE VENCIDO",J' + row + '="PRÓX. SERVICE"),ROUND(I' + row + ',0)*1000+ROW(),"")');
+      sh.getRange(row, 58).setFormula(
+        '=IF(OR(J' + row + '="SERVICE VENCIDO"' + s + 'J' + row + '="PRÓX. SERVICE")' + s + 'ROUND(I' + row + s + '0)*1000+ROW()' + s + '"")'
+      );
     }
   }
 
-  // Agregar reglas de Formato Condicional para "FALLA" (Rojo) y "OK" (Verde) sobre K3:BB{lastDataRow}
   var fullChecklistGridRange = sh.getRange(3, 11, lastDataRow - 2, 44);
   var estadoMecRange = sh.getRange(3, 56, lastDataRow - 2, 1);
   var existingRules = sh.getConditionalFormatRules();
   var keptRules = [];
 
-  // Conservar reglas existentes de las columnas A..J (Service / Km)
   for (var er = 0; er < existingRules.length; er++) {
     var ruleRanges = existingRules[er].getRanges();
     var touchesAtoJ = ruleRanges.some(function (r) { return r.getColumn() <= 10; });
-    if (touchesAtoJ) {
-      keptRules.push(existingRules[er]);
-    }
+    if (touchesAtoJ) keptRules.push(existingRules[er]);
   }
 
   var ruleFalla = SpreadsheetApp.newConditionalFormatRule()
@@ -370,16 +478,224 @@ function aplicarChecklist44ItemsEnSheet() {
   sh.setConditionalFormatRules(keptRules);
 
   SpreadsheetApp.flush();
-  return 'OK: 44 ítems (OK / FALLA) configurados en Estado de Flota (Cols K..BB).';
+  return 'OK (separador "' + sep + '"): Sync Checklists y 44 columnas dinámicas configuradas.';
 }
 
 /**
- * Lee parámetros desde "Resumen":
- * - F33: Ventana de alerta documental en días (ej. 30)
- * - B104: Intervalo de Service Preventivo en km (ej. 15.000)
- * - F104 (o fallback F119): Alerta de Próximo Service en km (ej. 2.000)
- * - H104: Ventana de Control Mensual de Km en días (ej. 30)
+ * Lee directamente la pestaña espejo `Sync Checklists` (alimentada por IMPORTRANGE)
+ * y para cada Dominio selecciona SIEMPRE la fila con la fecha/hora más actualizada.
  */
+function overlayLatestChecklistsFromSheet_(shChecklists, mecanicaMap, tz) {
+  if (!shChecklists) return false;
+  var lastRow = shChecklists.getLastRow();
+  var lastCol = shChecklists.getLastColumn();
+  if (lastRow < 2 || lastCol < 4) return false;
+
+  var rawValues = shChecklists.getRange(1, 1, lastRow, lastCol).getValues();
+  var dispValues = shChecklists.getRange(1, 1, lastRow, lastCol).getDisplayValues();
+  var headers = dispValues[0] || [];
+
+  var firstCellStr = cleanStr_(headers[0]);
+  if (!firstCellStr || /^#(REF|ERROR|N\/A|LOADING)/i.test(firstCellStr)) {
+    return false;
+  }
+
+  var tsCol = findExactOrContainsCol_(headers, ['timestamp', 'marca temporal']);
+  var fechaCol = findExactOrContainsCol_(headers, ['fecha']);
+  var domCol = findExactOrContainsCol_(headers, ['patente', 'dominio', 'movil', 'unidad']);
+  var choferCol = findExactOrContainsCol_(headers, ['realizado por', 'conductor', 'chofer']);
+  var resultadoCol = findExactOrContainsCol_(headers, ['resultado general', 'resultado']);
+  var comentariosCol = findExactOrContainsCol_(headers, ['comentarios', 'observaciones']);
+  var itemsConFallaCol = findExactOrContainsCol_(headers, ['items con falla', 'items con fallas']);
+
+  if (domCol === -1) return false;
+
+  var headerNormToCol = {};
+  for (var c = 0; c < headers.length; c++) {
+    var hn = normalizeAscii_(headers[c]);
+    if (hn && headerNormToCol[hn] === undefined) {
+      headerNormToCol[hn] = c;
+    }
+  }
+
+  var itemColMapping = CHECKLIST_44_SCHEMA.map(function (spec) {
+    var candidates = [spec.label].concat(spec.aliases || []);
+    var foundIdx = -1;
+    for (var i = 0; i < candidates.length; i++) {
+      var cn = normalizeAscii_(candidates[i]);
+      if (headerNormToCol[cn] !== undefined) {
+        foundIdx = headerNormToCol[cn];
+        break;
+      }
+    }
+    return {
+      key: spec.key,
+      label: spec.label,
+      aliases: spec.aliases || [],
+      colIdx: foundIdx
+    };
+  });
+
+  var latestByDominio = {};
+
+  for (var r = 1; r < rawValues.length; r++) {
+    var rowRaw = rawValues[r];
+    var rowDisp = dispValues[r];
+    var domKey = normalizeDominio_(rowDisp[domCol]);
+    if (!domKey) continue;
+
+    var tsMs = extractRowTimestampMs_(
+      tsCol !== -1 ? rowRaw[tsCol] : null,
+      tsCol !== -1 ? rowDisp[tsCol] : '',
+      fechaCol !== -1 ? rowRaw[fechaCol] : null,
+      fechaCol !== -1 ? rowDisp[fechaCol] : ''
+    );
+
+    var prev = latestByDominio[domKey];
+    if (!prev || tsMs > prev.sortEpochMs || (tsMs === prev.sortEpochMs && r > prev.rowIndex)) {
+      latestByDominio[domKey] = {
+        sortEpochMs: tsMs,
+        rowIndex: r,
+        rowRaw: rowRaw,
+        rowDisp: rowDisp
+      };
+    }
+  }
+
+  var matchedAny = false;
+  var domKeys = Object.keys(latestByDominio);
+
+  for (var d = 0; d < domKeys.length; d++) {
+    var dk = domKeys[d];
+    var rec = latestByDominio[dk];
+    var rRaw = rec.rowRaw;
+    var rDisp = rec.rowDisp;
+
+    if (!mecanicaMap[dk]) {
+      mecanicaMap[dk] = createEmptyMecanica_();
+    }
+
+    var checklistObj = {};
+    var hasIndividualColsData = false;
+    var fallasCount = 0;
+
+    for (var k = 0; k < itemColMapping.length; k++) {
+      var im = itemColMapping[k];
+      if (im.colIdx !== -1 && im.colIdx < rDisp.length) {
+        var normVal = normalizeChecklistValue_(rDisp[im.colIdx]);
+        if (normVal) {
+          hasIndividualColsData = true;
+          checklistObj[im.key] = normVal;
+        }
+      }
+    }
+
+    if (!hasIndividualColsData && itemsConFallaCol !== -1) {
+      var rawFallasListStr = cleanStr_(rDisp[itemsConFallaCol]);
+      var failedTokens = splitPipeOrCommaTokens_(rawFallasListStr);
+      var failedKeySet = {};
+
+      for (var t = 0; t < failedTokens.length; t++) {
+        var matchedKey = matchChecklistKeyByName_(failedTokens[t]);
+        if (matchedKey) failedKeySet[matchedKey] = true;
+      }
+
+      for (var mIdx = 0; mIdx < CHECKLIST_44_SCHEMA.length; mIdx++) {
+        var sk = CHECKLIST_44_SCHEMA[mIdx].key;
+        checklistObj[sk] = failedKeySet[sk] ? 'FALLA' : 'OK';
+      }
+    }
+
+    for (var cIdx = 0; cIdx < CHECKLIST_44_SCHEMA.length; cIdx++) {
+      var cKey = CHECKLIST_44_SCHEMA[cIdx].key;
+      if (/^FALLA\b/i.test(checklistObj[cKey] || '')) {
+        fallasCount++;
+      }
+    }
+
+    var fechaStr = fechaCol !== -1
+      ? serializeDateOrStatusCell_(rRaw[fechaCol], rDisp[fechaCol], tz)
+      : (tsCol !== -1 ? serializeDateOrStatusCell_(rRaw[tsCol], rDisp[tsCol], tz) : '');
+    var choferStr = choferCol !== -1 ? cleanStr_(rDisp[choferCol]) : '';
+    var resultadoStr = resultadoCol !== -1 ? cleanStr_(rDisp[resultadoCol]) : '';
+    var comentStr = comentariosCol !== -1 ? cleanStr_(rDisp[comentariosCol]) : '';
+
+    mecanicaMap[dk].hasData = true;
+    mecanicaMap[dk].checklist = checklistObj;
+    mecanicaMap[dk].rubros = checklistObj;
+    mecanicaMap[dk].cantFallas = fallasCount;
+    mecanicaMap[dk].cantArreglos = fallasCount;
+    mecanicaMap[dk].estadoMantenimiento = fallasCount > 0 ? 'CON FALLAS' : 'OK';
+    mecanicaMap[dk].ultChecklistFecha = fechaStr;
+    mecanicaMap[dk].ultChecklistChofer = choferStr;
+    mecanicaMap[dk].ultChecklistResultado = resultadoStr;
+    mecanicaMap[dk].ultChecklistComentarios = comentStr;
+
+    if (comentStr || resultadoStr) {
+      var summaryParts = [];
+      if (resultadoStr) summaryParts.push(resultadoStr);
+      if (comentStr) summaryParts.push(comentStr);
+      if (choferStr) summaryParts.push('Chofer: ' + choferStr);
+      mecanicaMap[dk].observacionesMec = summaryParts.join(' — ');
+    }
+
+    matchedAny = true;
+  }
+
+  return matchedAny;
+}
+
+function extractRowTimestampMs_(tsRaw, tsDisp, fechaRaw, fechaDisp) {
+  if (tsRaw instanceof Date && !isNaN(tsRaw.getTime())) return tsRaw.getTime();
+  var parsedTs = parseArgentineDateTime_(tsDisp);
+  if (parsedTs !== null) return parsedTs;
+
+  if (fechaRaw instanceof Date && !isNaN(fechaRaw.getTime())) return fechaRaw.getTime();
+  var parsedFecha = parseArgentineDateTime_(fechaDisp);
+  if (parsedFecha !== null) return parsedFecha;
+
+  return 0;
+}
+
+function parseArgentineDateTime_(str) {
+  var s = cleanStr_(str);
+  if (!s) return null;
+  var m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  if (m) {
+    var dd = parseInt(m[1], 10);
+    var mm = parseInt(m[2], 10);
+    var yyyy = parseInt(m[3], 10);
+    if (yyyy < 100) yyyy += 2000;
+    var hh = m[4] ? parseInt(m[4], 10) : 0;
+    var mi = m[5] ? parseInt(m[5], 10) : 0;
+    var ss = m[6] ? parseInt(m[6], 10) : 0;
+    var dt = new Date(yyyy, mm - 1, dd, hh, mi, ss);
+    if (!isNaN(dt.getTime())) return dt.getTime();
+  }
+  var iso = Date.parse(s);
+  return isNaN(iso) ? null : iso;
+}
+
+function splitPipeOrCommaTokens_(text) {
+  if (!text) return [];
+  var sep = text.indexOf('|') !== -1 ? /\s*\|\s*/ : /\s*,\s*/;
+  return String(text).split(sep).map(cleanStr_).filter(Boolean);
+}
+
+function matchChecklistKeyByName_(itemName) {
+  var target = normalizeAscii_(itemName);
+  if (!target) return '';
+  for (var i = 0; i < CHECKLIST_44_SCHEMA.length; i++) {
+    var spec = CHECKLIST_44_SCHEMA[i];
+    if (normalizeAscii_(spec.label) === target) return spec.key;
+    var aliases = spec.aliases || [];
+    for (var a = 0; a < aliases.length; a++) {
+      if (normalizeAscii_(aliases[a]) === target) return spec.key;
+    }
+  }
+  return '';
+}
+
 function readResumenParams_(shResumen) {
   var params = {
     docAlertDays: 30,
@@ -418,9 +734,6 @@ function readResumenParams_(shResumen) {
   return params;
 }
 
-/**
- * Lee una hoja auxiliar opcional "Bases" con columnas [Dominio, Base].
- */
 function readOptionalBasesSheet_(shBases) {
   var map = {};
   if (!shBases) return map;
@@ -431,16 +744,11 @@ function readOptionalBasesSheet_(shBases) {
   for (var i = 0; i < values.length; i++) {
     var domKey = normalizeDominio_(values[i][0]);
     var baseVal = normalizeBaseName_(values[i][1]);
-    if (domKey && baseVal) {
-      map[domKey] = baseVal;
-    }
+    if (domKey && baseVal) map[domKey] = baseVal;
   }
   return map;
 }
 
-/**
- * Lee "Fichas Pólizas" respetando exactamente las columnas A..AD.
- */
 function readFichasPolizas_(sh, mecanicaMap, externalBaseMap, tz) {
   var lastRow = sh.getLastRow();
   var lastCol = Math.max(sh.getLastColumn(), 30);
@@ -452,20 +760,20 @@ function readFichasPolizas_(sh, mecanicaMap, externalBaseMap, tz) {
   var dynamicBaseColIdx = findColumnIndexByHeader_(dispValues.slice(0, 2), ['base', 'sucursal', 'sede', 'planta', 'deposito', 'depósito']);
 
   var docColumns = [
-    { key: 'rto',          col: 12 }, // M
-    { key: 'senasa',       col: 13 }, // N
-    { key: 'rptc',         col: 14 }, // O
-    { key: 'sust_alim',    col: 15 }, // P
-    { key: 'desinfeccion', col: 16 }, // Q
-    { key: 'berisso',      col: 17 }, // R
-    { key: 'canuelas',     col: 18 }, // S
-    { key: 'fcio_varela',  col: 19 }, // T
-    { key: 'guamini',      col: 20 }, // U
-    { key: 'rojas',        col: 21 }, // V
-    { key: 'san_vicente',  col: 22 }, // W
-    { key: 'berazategui',  col: 23 }, // X
-    { key: 'reba',         col: 24 }, // Y
-    { key: 'matafuegos',   col: 25 }  // Z
+    { key: 'rto',          col: 12 },
+    { key: 'senasa',       col: 13 },
+    { key: 'rptc',         col: 14 },
+    { key: 'sust_alim',    col: 15 },
+    { key: 'desinfeccion', col: 16 },
+    { key: 'berisso',      col: 17 },
+    { key: 'canuelas',     col: 18 },
+    { key: 'fcio_varela',  col: 19 },
+    { key: 'guamini',      col: 20 },
+    { key: 'rojas',        col: 21 },
+    { key: 'san_vicente',  col: 22 },
+    { key: 'berazategui',  col: 23 },
+    { key: 'reba',         col: 24 },
+    { key: 'matafuegos',   col: 25 }
   ];
 
   var units = [];
@@ -480,9 +788,7 @@ function readFichasPolizas_(sh, mecanicaMap, externalBaseMap, tz) {
     var colADisp = cleanStr_(rowDisp[0]);
     var joinedFirstCols = cleanStr_([rowDisp[0], rowDisp[1], rowDisp[2]].join(' '));
 
-    if (!joinedFirstCols && !cleanStr_(rowDisp[9]) && !cleanStr_(rowDisp[29])) {
-      continue;
-    }
+    if (!joinedFirstCols && !cleanStr_(rowDisp[9]) && !cleanStr_(rowDisp[29])) continue;
 
     if (/fletes?\s+blanco|terceros/i.test(joinedFirstCols) && !looksLikePatente_(colADisp)) {
       isFleteBlancoSection = true;
@@ -497,9 +803,7 @@ function readFichasPolizas_(sh, mecanicaMap, externalBaseMap, tz) {
       continue;
     }
 
-    if (!colADisp || /^dominio$/i.test(colADisp) || /^total/i.test(colADisp)) {
-      continue;
-    }
+    if (!colADisp || /^dominio$/i.test(colADisp) || /^total/i.test(colADisp)) continue;
 
     var dominioKey = normalizeDominio_(colADisp);
     var mec = mecanicaMap[dominioKey] || null;
@@ -553,12 +857,6 @@ function readFichasPolizas_(sh, mecanicaMap, externalBaseMap, tz) {
   return units;
 }
 
-/**
- * Lee "Estado de Flota" vinculando por Dominio (Col A) y mapeando:
- * - Km y Service cada 15.000 km (Cols D..J)
- * - Los 44 ítems del Checklist Diario ("OK" | "FALLA"), detectados dinámicamente por encabezado (Cols K..BB)
- * - Resumen de fallas y Observaciones (Cols BC..BE)
- */
 function readEstadoFlota_(sh, tz) {
   var map = {};
   if (!sh) return map;
@@ -579,10 +877,8 @@ function readEstadoFlota_(sh, tz) {
     }
   }
 
-  // Verificar si Col K2 ya corresponde al nuevo esquema ("Sistema de Frenos")
   var isNew44Layout = normalizeAscii_(headerRow[10]) === normalizeAscii_('Sistema de Frenos');
 
-  // Resolver la columna real de cada uno de los 44 ítems
   var resolvedChecklistCols = CHECKLIST_44_SCHEMA.map(function (spec) {
     var targetNorm = normalizeAscii_(spec.label);
     var colIdx = headerNormToCol[targetNorm];
@@ -596,10 +892,9 @@ function readEstadoFlota_(sh, tz) {
     };
   });
 
-  // Ubicar dinámicamente Cant. Fallas, Estado Mecánico y Observaciones
   var cantColIdx = findColFromIndex_(headerRow, 10, ['cant. fallas', 'cant fallas', 'cantidad fallas']);
   var estadoColIdx = findColFromIndex_(headerRow, 10, ['estado mecanico', 'estado mantenimiento']);
-  var obsColIdx = findColFromIndex_(headerRow, 10, ['observaciones']);
+  var obsColIdx = findColFromIndex_(headerRow, 10, ['ult. checklist', 'comentarios', 'observaciones']);
   var dynamicBaseColIdx = findColumnIndexByHeader_(dispValues.slice(0, 2), ['base', 'sucursal', 'sede', 'planta']);
 
   for (var r = 2; r < rawValues.length; r++) {
@@ -620,9 +915,7 @@ function readEstadoFlota_(sh, tz) {
       var rc = resolvedChecklistCols[i];
       var cellVal = rc.colIdx !== -1 ? normalizeChecklistValue_(rowDisp[rc.colIdx]) : '';
       checklist[rc.key] = cellVal;
-      if (/^FALLA\b/i.test(cellVal)) {
-        fallasComputed++;
-      }
+      if (/^FALLA\b/i.test(cellVal)) fallasComputed++;
     }
 
     var kmActualParsed = parseNumber_(rowRaw[3] !== '' ? rowRaw[3] : rowDisp[3]);
@@ -637,6 +930,8 @@ function readEstadoFlota_(sh, tz) {
     var cantSheet = cantColIdx !== -1 ? parseNumber_(rowRaw[cantColIdx]) : null;
     var estadoMecDisp = estadoColIdx !== -1 ? cleanStr_(rowDisp[estadoColIdx]) : (fallasComputed > 0 ? 'CON FALLAS' : 'OK');
     var obsMecDisp = obsColIdx !== -1 ? cleanStr_(rowDisp[obsColIdx]) : '';
+    if (/^#(ERROR|REF|N\/A|NAME|VALUE)/i.test(estadoMecDisp)) estadoMecDisp = '';
+    if (/^#(ERROR|REF|N\/A|NAME|VALUE)/i.test(obsMecDisp)) obsMecDisp = '';
 
     map[domKey] = {
       hasData: true,
@@ -655,24 +950,20 @@ function readEstadoFlota_(sh, tz) {
       cantFallas: cantSheet !== null ? cantSheet : fallasComputed,
       cantArreglos: cantSheet !== null ? cantSheet : fallasComputed,
       estadoMantenimiento: estadoMecDisp,
-      observacionesMec: obsMecDisp
+      observacionesMec: obsMecDisp,
+      ultChecklistFecha: '',
+      ultChecklistChofer: '',
+      ultChecklistResultado: '',
+      ultChecklistComentarios: ''
     };
-  }
-
-  // Si se configuró un Google Sheet externo de respuestas diarias del formulario, superponer última lectura por Dominio
-  if (FORM_CHECKLIST_SPREADSHEET_ID) {
-    overlayExternalFormResponses_(map);
   }
 
   return map;
 }
 
-/**
- * Normaliza el valor de cada celda del checklist a "OK", "FALLA" (o "FALLA: detalle") o "".
- */
 function normalizeChecklistValue_(dispVal) {
   var s = cleanStr_(dispVal);
-  if (!s) return '';
+  if (!s || /^#/.test(s)) return '';
   if (/^falla\b/i.test(s)) {
     return s.length === 5 ? 'FALLA' : ('FALLA: ' + s.slice(5).replace(/^[\s:\-–]+/, ''));
   }
@@ -680,58 +971,6 @@ function normalizeChecklistValue_(dispVal) {
     return 'OK';
   }
   return '';
-}
-
-/**
- * Opcional: Si FORM_CHECKLIST_SPREADSHEET_ID está configurado, lee la última fila enviada
- * por cada Dominio en el Sheet de respuestas del formulario de conductores.
- */
-function overlayExternalFormResponses_(mecanicaMap) {
-  try {
-    var formSs = SpreadsheetApp.openById(FORM_CHECKLIST_SPREADSHEET_ID);
-    var formSh = formSs.getSheets()[0];
-    if (!formSh || formSh.getLastRow() < 2) return;
-
-    var vals = formSh.getDataRange().getDisplayValues();
-    var headers = vals[0];
-    var domCol = findColFromIndex_(headers, 0, ['dominio', 'patente', 'movil', 'móvil', 'unidad', 'camion', 'camión']);
-    if (domCol === -1) return;
-
-    var itemCols = CHECKLIST_44_SCHEMA.map(function (spec) {
-      var normTarget = normalizeAscii_(spec.label);
-      var idx = -1;
-      for (var c = 0; c < headers.length; c++) {
-        if (normalizeAscii_(headers[c]).indexOf(normTarget) !== -1) {
-          idx = c;
-          break;
-        }
-      }
-      return { key: spec.key, idx: idx };
-    });
-
-    for (var r = 1; r < vals.length; r++) {
-      var row = vals[r];
-      var domKey = normalizeDominio_(row[domCol]);
-      if (!domKey) continue;
-      if (!mecanicaMap[domKey]) {
-        mecanicaMap[domKey] = createEmptyMecanica_();
-      }
-      var targetChk = mecanicaMap[domKey].checklist || {};
-      var fallas = 0;
-      for (var k = 0; k < itemCols.length; k++) {
-        var ic = itemCols[k];
-        if (ic.idx !== -1) {
-          var v = normalizeChecklistValue_(row[ic.idx]);
-          if (v) targetChk[ic.key] = v;
-        }
-        if (/^FALLA\b/i.test(targetChk[ic.key] || '')) fallas++;
-      }
-      mecanicaMap[domKey].checklist = targetChk;
-      mecanicaMap[domKey].rubros = targetChk;
-      mecanicaMap[domKey].cantFallas = fallas;
-      mecanicaMap[domKey].cantArreglos = fallas;
-    }
-  } catch (_) {}
 }
 
 function createEmptyMecanica_() {
@@ -749,7 +988,11 @@ function createEmptyMecanica_() {
     cantFallas: 0,
     cantArreglos: 0,
     estadoMantenimiento: '',
-    observacionesMec: ''
+    observacionesMec: '',
+    ultChecklistFecha: '',
+    ultChecklistChofer: '',
+    ultChecklistResultado: '',
+    ultChecklistComentarios: ''
   };
 }
 
@@ -769,12 +1012,20 @@ function findSheetFlexible_(ss, candidateNames) {
   for (var i = 0; i < sheets.length; i++) {
     var sName = normalizeAscii_(sheets[i].getName());
     for (var j = 0; j < candidateNames.length; j++) {
-      if (sName === normalizeAscii_(candidateNames[j])) {
-        return sheets[i];
-      }
+      if (sName === normalizeAscii_(candidateNames[j])) return sheets[i];
     }
   }
   return null;
+}
+
+function findExactOrContainsCol_(headerRow, keywords) {
+  for (var k = 0; k < keywords.length; k++) {
+    var kw = normalizeAscii_(keywords[k]);
+    for (var c = 0; c < headerRow.length; c++) {
+      if (normalizeAscii_(headerRow[c]) === kw) return c;
+    }
+  }
+  return findColFromIndex_(headerRow, 0, keywords);
 }
 
 function findColFromIndex_(headerRow, startCol, keywords) {
