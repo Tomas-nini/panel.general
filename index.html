@@ -39,6 +39,13 @@
       </svg>
       <span>Panel de flota</span>
     </a>
+    <a href="#conductores" class="side-nav-item" data-view="conductores">
+      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+        <circle cx="10" cy="6.6" r="3.2" stroke="currentColor" stroke-width="1.6" />
+        <path d="M3.6 17C4.3 13.6 6.9 11.8 10 11.8C13.1 11.8 15.7 13.6 16.4 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
+      <span>Conductores</span>
+    </a>
     <a href="#siniestros" class="side-nav-item" data-view="siniestros">
       <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
         <path d="M10 2.8L17.6 16.2H2.4L10 2.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
@@ -461,6 +468,95 @@
   <!-- VISTA: SINIESTROS (réplica 1:1 del "Dashboard de siniestros")         -->
   <!-- Se monta en shadow DOM para aislar sus estilos (siniestros.css).      -->
   <!-- ==================================================================== -->
+  <!-- ==================================================================== -->
+  <!-- MÓDULO: CONDUCTORES Y ACOMPAÑANTES (conductores.js)                  -->
+  <!-- ==================================================================== -->
+  <main class="container app-view" id="viewConductores" hidden>
+    <div class="view-head">
+      <div>
+        <h2 class="view-title">Conductores y acompañantes</h2>
+        <p class="view-subtitle">Datos de la pestaña <strong>Conductores y Acompañantes</strong> del Maestro · los cambios se guardan directo en la planilla.</p>
+      </div>
+      <div class="view-head-actions cd-head-actions">
+        <button type="button" id="cdReloadBtn" class="btn btn-ghost">Recargar lista</button>
+        <button type="button" id="cdAddBtn" class="btn btn-primary">+ Nueva persona</button>
+      </div>
+    </div>
+
+    <div class="cd-search-hero">
+      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+        <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7" />
+        <path d="M13.5 13.5L17.2 17.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+      </svg>
+      <input type="search" id="cdSearch" placeholder="Buscar por nombre, apellido, DNI, CUIL, legajo, teléfono o domicilio" autocomplete="off" spellcheck="false" aria-label="Buscar conductores" />
+      <button type="button" id="cdSearchClear" class="cd-search-clear" aria-label="Limpiar búsqueda" hidden>✕</button>
+      <kbd class="cd-kbd">/</kbd>
+    </div>
+
+    <section class="kpi-grid" id="cdKpis" aria-label="Indicadores de conductores">
+      <button type="button" class="kpi-card is-active" data-cd-kpi="ALL">
+        <div class="kpi-top"><span class="kpi-label">Personas</span><span class="kpi-dot dot-neutral"></span></div>
+        <div class="kpi-value" id="cdKpiTotal">0</div>
+        <div class="kpi-meta" id="cdKpiTotalMeta">—</div>
+      </button>
+      <button type="button" class="kpi-card" data-cd-kpi="VENCIDO">
+        <div class="kpi-top"><span class="kpi-label">Doc. vencida</span><span class="kpi-dot dot-red"></span></div>
+        <div class="kpi-value text-red" id="cdKpiVencido">0</div>
+        <div class="kpi-meta">Registro o CMA vencido / no apto</div>
+      </button>
+      <button type="button" class="kpi-card" data-cd-kpi="PROXIMO">
+        <div class="kpi-top"><span class="kpi-label">Próxima a vencer</span><span class="kpi-dot dot-amber"></span></div>
+        <div class="kpi-value text-amber" id="cdKpiProximo">0</div>
+        <div class="kpi-meta">Dentro del plazo de alerta</div>
+      </button>
+      <button type="button" class="kpi-card" data-cd-kpi="AL_DIA">
+        <div class="kpi-top"><span class="kpi-label">Al día</span><span class="kpi-dot dot-green"></span></div>
+        <div class="kpi-value text-green" id="cdKpiAlDia">0</div>
+        <div class="kpi-meta">Registro y CMA vigentes</div>
+      </button>
+      <button type="button" class="kpi-card" data-cd-kpi="SIN_DATOS">
+        <div class="kpi-top"><span class="kpi-label">Sin datos</span><span class="kpi-dot dot-neutral"></span></div>
+        <div class="kpi-value" id="cdKpiSinDatos">0</div>
+        <div class="kpi-meta">Sin vencimientos cargados</div>
+      </button>
+    </section>
+
+    <section class="controls-card rto-controls" aria-label="Filtros de conductores">
+      <div class="segmented-control" id="cdUbicSeg" role="tablist" aria-label="Filtrar por ubicación">
+        <button type="button" class="seg-btn is-active" data-cd-ubic="ALL">Todas <span class="seg-count" id="cdCntUbicAll">0</span></button>
+        <button type="button" class="seg-btn" data-cd-ubic="La Plata">La Plata <span class="seg-count" id="cdCntUbicLp">0</span></button>
+        <button type="button" class="seg-btn" data-cd-ubic="Moreno">Moreno <span class="seg-count" id="cdCntUbicMor">0</span></button>
+      </div>
+      <div class="segmented-control" id="cdRolSeg" role="tablist" aria-label="Filtrar por rol">
+        <button type="button" class="seg-btn is-active" data-cd-rol="ALL">Todos <span class="seg-count" id="cdCntRolAll">0</span></button>
+        <button type="button" class="seg-btn" data-cd-rol="Conductor">Conductores <span class="seg-count" id="cdCntRolCond">0</span></button>
+        <button type="button" class="seg-btn" data-cd-rol="Acompañante">Acompañantes <span class="seg-count" id="cdCntRolAcomp">0</span></button>
+      </div>
+    </section>
+
+    <div id="cdBanner" class="settings-feedback" hidden></div>
+
+    <section class="rto-table-card">
+      <div class="rto-table-scroll">
+        <table class="rto-table cd-table">
+          <thead>
+            <tr>
+              <th>Persona</th>
+              <th>Legajo</th>
+              <th>DNI</th>
+              <th>Teléfono</th>
+              <th>Venc. Registro</th>
+              <th>Venc. CMA</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody id="cdTableBody"></tbody>
+        </table>
+      </div>
+      <div class="rto-table-foot" id="cdFootLabel">—</div>
+    </section>
+  </main>
+
   <main class="app-view" id="viewSiniestros" hidden>
     <div id="siniestrosHost"></div>
   </main>
@@ -1033,6 +1129,37 @@
     </section>
   </main>
 
+  <!-- MODAL: FICHA DE CONDUCTOR / ACOMPAÑANTE -->
+  <div id="cdModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-cd" role="dialog" aria-modal="true" aria-labelledby="cdModalName">
+      <header class="modal-header">
+        <div class="cd-modal-headline">
+          <span class="cd-avatar cd-avatar-lg" id="cdModalAvatar">—</span>
+          <div class="cd-modal-titles">
+            <div class="cd-modal-name" id="cdModalName">—</div>
+            <div class="modal-subspecs" id="cdModalSub">—</div>
+          </div>
+          <span class="rto-status-chip" id="cdModalStatus">—</span>
+        </div>
+        <button type="button" id="cdModalClose" class="icon-btn icon-btn-close" aria-label="Cerrar">✕</button>
+      </header>
+
+      <div class="settings-body cd-modal-body">
+        <div class="cd-quick" id="cdModalQuick" hidden></div>
+        <div id="cdModalBody"></div>
+        <div id="cdModalFeedback" class="settings-feedback" hidden></div>
+        <div class="settings-actions">
+          <span class="cd-row-info" id="cdModalRowInfo"></span>
+          <div class="settings-actions-right">
+            <button type="button" id="cdCancelBtn" class="btn btn-ghost" hidden>Cancelar</button>
+            <button type="button" id="cdEditBtn" class="btn btn-secondary">Editar</button>
+            <button type="button" id="cdSaveBtn" class="btn btn-primary" hidden>Guardar cambios</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: GESTIÓN DE RTO DE UNA UNIDAD -->
   <div id="rtoModalBackdrop" class="modal-backdrop" hidden>
     <div class="modal-dialog modal-md" role="dialog" aria-modal="true" aria-labelledby="rtoModalPlate">
@@ -1162,6 +1289,7 @@
   <script src="demo-data.js"></script>
   <script src="app.js"></script>
   <script src="rto.js"></script>
+  <script src="conductores.js"></script>
   <script src="siniestros.js"></script>
   <script src="sidebar.js"></script>
 </body>
