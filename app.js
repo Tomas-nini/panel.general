@@ -56,6 +56,44 @@
 
   document.addEventListener('DOMContentLoaded', init);
 
+  /* ------------------------------------------------------------------------
+     API pública mínima para los módulos adicionales (rto.js, sidebar.js)
+     ------------------------------------------------------------------------ */
+  window.FleetApp = {
+    getUnits: function () { return state.units; },
+    getPayload: function () { return state.rawPayload; },
+    getParams: function () { return state.params; },
+    isDemo: function () { return state.isDemo; },
+    isLoading: function () { return state.isLoading; },
+    getScriptUrl: function () { return getConfiguredScriptUrl(); },
+    isFueraServicio: function (dominioKey) { return Boolean(state.fueraServicio[dominioKey]); },
+    findUnit: function (dominioKey) { return findUnitByKey(dominioKey); },
+    openTruck: function (dominioKey) { openTruckModal(dominioKey); },
+    reload: function () { loadFleetData(true); },
+    postAction: function (body) {
+      var url = getConfiguredScriptUrl();
+      if (!url || state.isDemo) {
+        return Promise.reject(new Error('Modo Demo: sin conexión con la planilla'));
+      }
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      }).then(function (resp) { return resp.json(); }).then(function (data) {
+        if (!data || data.ok === false) throw new Error((data && data.error) || 'Respuesta inválida');
+        return data;
+      });
+    },
+    utils: {
+      parseDate: function (s) { return parseFlexibleDateLocal(s); },
+      formatDate: function (d) { return formatDateAR(d); },
+      today: function () { return getBrowserTodayMidnight(); },
+      escapeHtml: function (s) { return escapeHtml(s); },
+      escapeAttr: function (s) { return escapeAttr(s); },
+      normalizeKey: function (s) { return normalizeDominioKey(s); }
+    }
+  };
+
   function init() {
     cacheDom();
     if (CONFIG.APP_TITLE) {
@@ -79,7 +117,7 @@
     dom.refreshBtn = document.getElementById('refreshBtn');
     dom.openSettingsBtn = document.getElementById('openSettingsBtn');
 
-    dom.kpiCards = Array.prototype.slice.call(document.querySelectorAll('.kpi-card'));
+    dom.kpiCards = Array.prototype.slice.call(document.querySelectorAll('#viewPanel .kpi-card'));
     dom.kpiTotal = document.getElementById('kpiTotal');
     dom.kpiTotalMeta = document.getElementById('kpiTotalMeta');
     dom.kpiDocVencida = document.getElementById('kpiDocVencida');
@@ -256,6 +294,11 @@
     updateSyncHeader();
     applyFiltersAndRender();
 
+    // Avisar a los otros módulos (Control RTO, etc.) que hay datos nuevos
+    try {
+      document.dispatchEvent(new CustomEvent('fleet:data', { detail: { isDemo: state.isDemo } }));
+    } catch (e) { /* navegadores muy viejos */ }
+
     // Si hay un camión abierto en el modal, refrescar su vista en vivo
     if (state.selectedDominioKey && !dom.truckModalBackdrop.hidden) {
       var updated = findUnitByKey(state.selectedDominioKey);
@@ -358,6 +401,7 @@
       doc: docEval,
       mec: mecEval,
       rawMecanica: raw.mecanica || {},
+      rawDocumentos: raw.documentos || {},
       searchBlob: searchBlob
     };
   }

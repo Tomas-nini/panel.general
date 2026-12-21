@@ -12,6 +12,47 @@
 </head>
 <body>
   <!-- ==================================================================== -->
+  <!-- MENÚ LATERAL DESLIZABLE (aparece al acercar el cursor al borde izq.) -->
+  <!-- ==================================================================== -->
+  <div id="sideHotzone" class="side-hotzone" aria-hidden="true"></div>
+  <nav id="sideNav" class="side-nav" aria-label="Módulos del sistema" aria-hidden="true">
+    <div class="side-nav-head">
+      <span class="side-nav-logo" aria-hidden="true">
+        <svg viewBox="0 0 28 28" width="18" height="18" fill="none">
+          <circle cx="14" cy="14" r="11.5" stroke="currentColor" stroke-width="1.8" />
+          <path d="M14 3.5V14M14 14L5.2 20M14 14L22.8 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+      </span>
+      <div>
+        <div class="side-nav-title">Flota Atego</div>
+        <div class="side-nav-sub">Ricardo Nini S.A.</div>
+      </div>
+    </div>
+
+    <div class="side-nav-section">Módulos</div>
+    <a href="#panel" class="side-nav-item" data-view="panel">
+      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+        <rect x="3" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+        <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+        <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+        <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+      </svg>
+      <span>Panel de flota</span>
+    </a>
+    <a href="#rto" class="side-nav-item" data-view="rto">
+      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+        <rect x="3" y="4" width="14" height="13" rx="2.4" stroke="currentColor" stroke-width="1.6" />
+        <path d="M3 8H17M7 2.5V5.5M13 2.5V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        <path d="M7.2 12.4L9.1 14.2L12.9 10.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>Control RTO</span>
+      <span class="side-nav-badge" id="sideNavRtoBadge" hidden>0</span>
+    </a>
+
+    <div class="side-nav-foot">Más módulos próximamente</div>
+  </nav>
+
+  <!-- ==================================================================== -->
   <!-- HEADER SUPERIOR MINIMALISTA ESTILO APPLE                             -->
   <!-- ==================================================================== -->
   <header class="topbar" role="banner">
@@ -82,7 +123,7 @@
   <!-- ==================================================================== -->
   <!-- CONTENEDOR PRINCIPAL                                                 -->
   <!-- ==================================================================== -->
-  <main class="container" role="main">
+  <main class="container app-view" id="viewPanel" role="main">
     <!-- Banner de error o aviso de conexión (oculto por defecto) -->
     <div id="alertBanner" class="alert-banner" hidden></div>
 
@@ -409,6 +450,197 @@
   </div>
 
   <!-- ==================================================================== -->
+  <!-- VISTA: CONTROL DE RTO                                                -->
+  <!-- ==================================================================== -->
+  <main class="container app-view" id="viewRto" hidden>
+    <div class="view-head">
+      <div>
+        <h2 class="view-title">Control de RTO</h2>
+        <p class="view-subtitle">Vencimiento de la Revisión Técnica · la fecha se lee y se guarda en <strong>Fichas Pólizas</strong> (columna RTO).</p>
+      </div>
+      <div class="view-head-actions">
+        <label class="rto-check"><input type="checkbox" id="rtoIncludeFs" /> Incluir fuera de servicio</label>
+      </div>
+    </div>
+
+    <section class="kpi-grid kpi-grid-6" id="rtoKpis" aria-label="Indicadores de RTO">
+      <button type="button" class="kpi-card is-active" data-rto-kpi="ALL">
+        <div class="kpi-top"><span class="kpi-label">Camiones</span><span class="kpi-dot dot-neutral"></span></div>
+        <div class="kpi-value" id="rtoKpiTotal">0</div>
+        <div class="kpi-meta" id="rtoKpiTotalMeta">—</div>
+      </button>
+      <button type="button" class="kpi-card" data-rto-kpi="VENCIDO">
+        <div class="kpi-top"><span class="kpi-label">Vencidas</span><span class="kpi-dot dot-red"></span></div>
+        <div class="kpi-value text-red" id="rtoKpiVencido">0</div>
+        <div class="kpi-meta">No pueden circular</div>
+      </button>
+      <button type="button" class="kpi-card" data-rto-kpi="CRITICO">
+        <div class="kpi-top"><span class="kpi-label">Críticas ≤ 15 días</span><span class="kpi-dot dot-mech"></span></div>
+        <div class="kpi-value text-mech" id="rtoKpiCritico">0</div>
+        <div class="kpi-meta">Turno urgente</div>
+      </button>
+      <button type="button" class="kpi-card" data-rto-kpi="PROXIMO">
+        <div class="kpi-top"><span class="kpi-label">Próximas ≤ 30 días</span><span class="kpi-dot dot-amber"></span></div>
+        <div class="kpi-value text-amber" id="rtoKpiProximo">0</div>
+        <div class="kpi-meta">Planificar turno</div>
+      </button>
+      <button type="button" class="kpi-card" data-rto-kpi="FALLAS">
+        <div class="kpi-top"><span class="kpi-label">Con fallas mecánicas</span><span class="kpi-dot dot-red"></span></div>
+        <div class="kpi-value" id="rtoKpiFallas">0</div>
+        <div class="kpi-meta">Checklist o relevamiento</div>
+      </button>
+      <button type="button" class="kpi-card" data-rto-kpi="GESTION">
+        <div class="kpi-top"><span class="kpi-label">En gestión</span><span class="kpi-dot dot-blue"></span></div>
+        <div class="kpi-value text-blue" id="rtoKpiGestion">0</div>
+        <div class="kpi-meta">En taller o enviados a RTO</div>
+      </button>
+    </section>
+
+    <section class="controls-card rto-controls" aria-label="Filtros de RTO">
+      <div class="segmented-control" id="rtoStatusSeg" role="tablist" aria-label="Filtrar por estado RTO">
+        <button type="button" class="seg-btn is-active" data-rto-status="ALL">Todos <span class="seg-count" id="rtoCntAll">0</span></button>
+        <button type="button" class="seg-btn" data-rto-status="VENCIDO">Vencidas <span class="seg-count" id="rtoCntVencido">0</span></button>
+        <button type="button" class="seg-btn" data-rto-status="CRITICO">Críticas <span class="seg-count" id="rtoCntCritico">0</span></button>
+        <button type="button" class="seg-btn" data-rto-status="PROXIMO">Próximas <span class="seg-count" id="rtoCntProximo">0</span></button>
+        <button type="button" class="seg-btn" data-rto-status="AL_DIA">Al día <span class="seg-count" id="rtoCntAlDia">0</span></button>
+        <button type="button" class="seg-btn" data-rto-status="SIN_FECHA">Sin fecha <span class="seg-count" id="rtoCntSinFecha">0</span></button>
+      </div>
+      <div class="rto-controls-right">
+        <select id="rtoBaseSelect" class="apple-select apple-select-sm" aria-label="Filtrar por base">
+          <option value="ALL">Todas las bases</option>
+          <option value="La Plata">La Plata</option>
+          <option value="Moreno">Moreno</option>
+          <option value="FLETES_BLANCO">Fletes BLANCO</option>
+        </select>
+        <div class="rto-search">
+          <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="6" stroke="currentColor" stroke-width="1.7" />
+            <path d="M13.5 13.5L17.2 17.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <input type="search" id="rtoSearch" placeholder="Buscar patente u observación" autocomplete="off" spellcheck="false" />
+        </div>
+      </div>
+    </section>
+
+    <div id="rtoBanner" class="settings-feedback" hidden></div>
+
+    <section class="rto-table-card">
+      <div class="rto-table-scroll">
+        <table class="rto-table">
+          <thead>
+            <tr>
+              <th>Dominio</th>
+              <th>Vence RTO</th>
+              <th class="num">Días</th>
+              <th>Estado</th>
+              <th>Mecánica</th>
+              <th class="center">Mensaje</th>
+              <th class="center">Taller</th>
+              <th class="center">Enviado RTO</th>
+              <th>Observaciones</th>
+            </tr>
+          </thead>
+          <tbody id="rtoTableBody"></tbody>
+        </table>
+      </div>
+      <div class="rto-table-foot" id="rtoFootLabel">—</div>
+    </section>
+  </main>
+
+  <!-- MODAL: GESTIÓN DE RTO DE UNA UNIDAD -->
+  <div id="rtoModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-md" role="dialog" aria-modal="true" aria-labelledby="rtoModalPlate">
+      <header class="modal-header">
+        <div class="rto-modal-headline">
+          <span class="plate-hero plate-hero-sm" id="rtoModalPlate">—</span>
+          <div>
+            <div class="rto-modal-veh" id="rtoModalVeh">—</div>
+            <div class="modal-subspecs" id="rtoModalSub">—</div>
+          </div>
+        </div>
+        <button type="button" id="rtoModalClose" class="icon-btn icon-btn-close" aria-label="Cerrar">✕</button>
+      </header>
+
+      <div class="settings-body rto-modal-body">
+        <section class="rto-block">
+          <div class="rto-block-head">
+            <h4>Vencimiento</h4>
+            <span class="rto-status-chip" id="rtoModalStatus">—</span>
+          </div>
+          <div class="rto-due-line">
+            <span class="rto-due-date" id="rtoModalDue">—</span>
+            <span class="rto-due-days" id="rtoModalDays"></span>
+          </div>
+          <div class="rto-renew">
+            <div class="segmented-control seg-mini" id="rtoActionSeg">
+              <button type="button" class="seg-btn is-active" data-rto-action="renovar">RTO aprobada</button>
+              <button type="button" class="seg-btn" data-rto-action="corregir">Corregir fecha</button>
+            </div>
+            <div class="rto-renew-row">
+              <input type="date" id="rtoNewDate" class="apple-input" />
+              <button type="button" id="rtoSaveDateBtn" class="btn btn-primary">Guardar vencimiento</button>
+            </div>
+            <p class="field-help" id="rtoRenewHelp">Se actualiza la columna RTO de Fichas Pólizas y se reinicia el seguimiento.</p>
+          </div>
+        </section>
+
+        <section class="rto-block">
+          <div class="rto-block-head"><h4>Seguimiento</h4><span class="rto-updated" id="rtoModalUpdated"></span></div>
+
+          <div class="rto-field-row">
+            <span class="rto-field-label">Mensaje enviado</span>
+            <div class="segmented-control seg-mini" data-rto-field="msjEnviado">
+              <button type="button" class="seg-btn" data-val="Sí">Sí</button>
+              <button type="button" class="seg-btn" data-val="No">No</button>
+            </div>
+          </div>
+
+          <div class="rto-field-row">
+            <span class="rto-field-label">Enviado a taller</span>
+            <div class="rto-taller-group">
+              <div class="segmented-control seg-mini" data-rto-field="tallerToggle">
+                <button type="button" class="seg-btn" data-val="Sí">Sí</button>
+                <button type="button" class="seg-btn" data-val="No">No</button>
+              </div>
+              <input type="text" id="rtoTallerName" class="apple-input apple-input-sm" placeholder="¿Qué taller? (opcional)" />
+            </div>
+          </div>
+
+          <div class="rto-field-row">
+            <span class="rto-field-label">Enviado a RTO</span>
+            <div class="segmented-control seg-mini" data-rto-field="enviadoRto">
+              <button type="button" class="seg-btn" data-val="Sí">Sí</button>
+              <button type="button" class="seg-btn" data-val="No">No</button>
+            </div>
+          </div>
+
+          <div class="rto-field-row">
+            <span class="rto-field-label">Estado mecánico relevado</span>
+            <div class="segmented-control seg-mini" data-rto-field="estadoMecanico">
+              <button type="button" class="seg-btn" data-val="Óptimo">Óptimo</button>
+              <button type="button" class="seg-btn" data-val="Fallas">Fallas</button>
+              <button type="button" class="seg-btn" data-val="">Sin relevar</button>
+            </div>
+          </div>
+          <p class="field-help rto-checklist-hint" id="rtoModalChecklist"></p>
+
+          <div class="form-field">
+            <label for="rtoObs">Observaciones</label>
+            <textarea id="rtoObs" class="apple-input apple-textarea" rows="3" placeholder="Fallas a resolver antes de la RTO, turno, etc."></textarea>
+          </div>
+        </section>
+
+        <div id="rtoModalFeedback" class="settings-feedback" hidden></div>
+
+        <div class="settings-actions">
+          <button type="button" id="rtoOpenTruckBtn" class="btn btn-ghost">Ver ficha del camión</button>
+          <button type="button" id="rtoSaveTrackingBtn" class="btn btn-primary">Guardar seguimiento</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
   <!-- MODAL: LISTA MANUAL DE CAMIONES FUERA DE SERVICIO                    -->
   <!-- ==================================================================== -->
   <div id="fsModalBackdrop" class="modal-backdrop" hidden>
@@ -443,5 +675,7 @@
   <script src="truck-svgs.js"></script>
   <script src="demo-data.js"></script>
   <script src="app.js"></script>
+  <script src="rto.js"></script>
+  <script src="sidebar.js"></script>
 </body>
 </html>
