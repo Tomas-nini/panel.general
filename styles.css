@@ -2309,6 +2309,10 @@ select {
 }
 
 /* En vistas que no son el panel, la búsqueda y el botón F/S del encabezado no aplican */
+/* Siniestros trae su propia barra superior (dentro del shadow DOM): se oculta la del panel */
+body[data-view="siniestros"] > header.topbar { display: none; }
+body[data-view="siniestros"] { background-color: #FFFFFF; }
+
 body[data-view="rto"] .search-wrapper,
 body[data-view="rto"] #openFsModalBtn {
   visibility: hidden;

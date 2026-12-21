@@ -3,7 +3,7 @@
  * MENÚ LATERAL DESLIZABLE + NAVEGACIÓN ENTRE MÓDULOS
  * - Invisible por defecto. Aparece al acercar el cursor al borde izquierdo.
  * - Cada módulo es una <main class="app-view" id="view{Nombre}">.
- * - La vista activa se guarda en el hash (#panel, #rto) para poder compartir el link.
+ * - La vista activa se guarda en el hash (#panel, #siniestros, #rto) para poder compartir el link.
  * Para agregar un módulo: sumar un <a class="side-nav-item" data-view="x"> y un
  * <main class="app-view" id="viewX">, y registrarlo en VIEWS.
  * ============================================================================
@@ -13,6 +13,7 @@
 
   var VIEWS = {
     panel: { id: 'viewPanel', title: 'Panel de flota' },
+    siniestros: { id: 'viewSiniestros', title: 'Siniestros' },
     rto: { id: 'viewRto', title: 'Control RTO' }
   };
   var DEFAULT_VIEW = 'panel';

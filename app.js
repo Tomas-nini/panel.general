@@ -1761,6 +1761,10 @@
         return;
       }
 
+      // Los atajos del buscador del panel solo aplican en la vista Panel
+      var currentView = document.body.getAttribute('data-view');
+      if (currentView && currentView !== 'panel') return;
+
       var tag = (document.activeElement && document.activeElement.tagName) || '';
       var isTyping = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
 
