@@ -30,8 +30,17 @@ var SHEET_NAMES = {
   RESUMEN: 'Resumen',
   BASES_OPCIONAL: 'Bases',
   SYNC_CHECKLISTS: 'Sync Checklists',
-  FUERA_SERVICIO: 'Fuera de Servicio'
+  FUERA_SERVICIO: 'Fuera de Servicio',
+  CONTROL_RTO: 'Control RTO',
+  HISTORIAL_RTO: 'Historial RTO'
 };
+
+// Columnas de la pestaña "Control RTO" (seguimiento operativo de la RTO por camión)
+var RTO_TRACKING_HEADERS = ['Dominio', 'MSJ enviado', 'Estado Mecánico', 'Enviado Taller', 'Enviado RTO', 'Observaciones', 'Últ. actualización'];
+var RTO_TRACKING_KEYS = ['dominio', 'msjEnviado', 'estadoMecanico', 'enviadoTaller', 'enviadoRto', 'observaciones', 'updatedAt'];
+var RTO_HISTORY_HEADERS = ['Fecha registro', 'Dominio', 'Venc. RTO anterior', 'Venc. RTO nuevo', 'Acción', 'Observaciones'];
+// Columna RTO en "Fichas Pólizas" (M = 13, 1-based)
+var FICHAS_RTO_COL = 13;
 
 // Catálogo exacto de los 44 ítems del Checklist Diario de Conductores (Cols K..BB = índices 10..53)
 var CHECKLIST_44_SCHEMA = [
@@ -153,9 +162,12 @@ function buildFleetPayload_() {
   // 3. Lista manual de camiones fuera de servicio (pestaña opcional "Fuera de Servicio", col. A = Dominio)
   var fueraServicioManual = readFueraServicioList_(ss);
 
+  // 4. Seguimiento de RTO (pestaña opcional "Control RTO")
+  var rtoTracking = readRtoTracking_(ss);
+
   return {
     ok: true,
-    schemaVersion: 'checklist-44-auto-sync-v4-fs',
+    schemaVersion: 'checklist-44-auto-sync-v5-rto',
     checklistSyncActive: checklistSyncActive,
     generatedAt: new Date().toISOString(),
     spreadsheetName: ss.getName(),
@@ -167,6 +179,7 @@ function buildFleetPayload_() {
       fletesBlanco: units.filter(function (u) { return u.esFleteBlanco; }).length
     },
     fueraServicioManual: fueraServicioManual,
+    rtoTracking: rtoTracking,
     units: units
   };
 }
@@ -236,25 +249,43 @@ function writeFueraServicioList_(ss, dominios) {
 }
 
 /**
- * Endpoint HTTP POST (escritura mínima): solo actualiza la lista "Fuera de Servicio".
- * Body (text/plain): {"action":"setFueraServicio","dominios":["AA714WI", ...]}
+ * Endpoint HTTP POST (escritura). Body (text/plain JSON) con "action":
+ *  - setFueraServicio  {dominios:[...]}                       → pestaña "Fuera de Servicio"
+ *  - setRtoTracking    {dominio, fields:{msjEnviado,...}}      → pestaña "Control RTO"
+ *  - importRtoTracking {rows:[{dominio, msjEnviado,...}], onlyIfEmpty}
+ *  - registerRto       {dominio, nuevaFecha:'yyyy-MM-dd', accion, observaciones, resetSeguimiento}
+ *                      → escribe la fecha en Fichas Pólizas!M (fuente de la app) + "Historial RTO"
  */
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (body.action !== 'setFueraServicio' || !Array.isArray(body.dominios)) {
+    var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
+    var result;
+    lock.waitLock(20000);
+
+    if (body.action === 'setFueraServicio') {
+      if (!Array.isArray(body.dominios) || body.dominios.length > 500) throw new Error('Lista inválida.');
+      result = { fueraServicioManual: writeFueraServicioList_(ss, body.dominios) };
+    } else if (body.action === 'setRtoTracking') {
+      result = { tracking: upsertRtoTracking_(ss, body.dominio, body.fields || {}) };
+    } else if (body.action === 'importRtoTracking') {
+      if (!Array.isArray(body.rows) || body.rows.length > 500) throw new Error('Filas inválidas.');
+      var count = 0;
+      body.rows.forEach(function (row) {
+        if (upsertRtoTracking_(ss, row.dominio, row, Boolean(body.onlyIfEmpty))) count++;
+      });
+      result = { imported: count };
+    } else if (body.action === 'registerRto') {
+      result = registerRto_(ss, body);
+    } else {
       throw new Error('Acción no soportada.');
     }
-    if (body.dominios.length > 500) {
-      throw new Error('Demasiados dominios.');
-    }
-    lock.waitLock(15000);
-    var ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(SPREADSHEET_ID);
-    var saved = writeFueraServicioList_(ss, body.dominios);
-    return ContentService
-      .createTextOutput(JSON.stringify({ ok: true, fueraServicioManual: saved, savedAt: new Date().toISOString() }))
-      .setMimeType(ContentService.MimeType.JSON);
+
+    SpreadsheetApp.flush();
+    result.ok = true;
+    result.savedAt = new Date().toISOString();
+    return ContentService.createTextOutput(JSON.stringify(result)).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService
       .createTextOutput(JSON.stringify({ ok: false, error: err && err.message ? err.message : String(err) }))
@@ -262,6 +293,130 @@ function doPost(e) {
   } finally {
     try { lock.releaseLock(); } catch (ignore) {}
   }
+}
+
+/**
+ * ============================================================================
+ * CONTROL DE RTO
+ * - La FECHA de vencimiento vive en "Fichas Pólizas" col. M (la misma que usa el panel de documentación).
+ * - El seguimiento (mensaje, taller, envío a RTO, observaciones) vive en la pestaña "Control RTO".
+ * - Cada renovación/corrección queda en "Historial RTO".
+ * ============================================================================
+ */
+function getOrCreateSheet_(ss, name, headers) {
+  var sh = findSheetFlexible_(ss, [name]);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+function readRtoTracking_(ss) {
+  var sh = findSheetFlexible_(ss, [SHEET_NAMES.CONTROL_RTO]);
+  if (!sh || sh.getLastRow() < 2) return {};
+  var values = sh.getRange(2, 1, sh.getLastRow() - 1, RTO_TRACKING_HEADERS.length).getDisplayValues();
+  var out = {};
+  values.forEach(function (r) {
+    var k = normalizeDominio_(r[0]);
+    if (!k) return;
+    var obj = {};
+    for (var i = 1; i < RTO_TRACKING_KEYS.length; i++) obj[RTO_TRACKING_KEYS[i]] = cleanStr_(r[i]);
+    out[k] = obj;
+  });
+  return out;
+}
+
+function upsertRtoTracking_(ss, dominio, fields, onlyIfEmpty) {
+  var key = normalizeDominio_(dominio);
+  if (!key) throw new Error('Dominio inválido.');
+  var sh = getOrCreateSheet_(ss, SHEET_NAMES.CONTROL_RTO, RTO_TRACKING_HEADERS);
+  var lastRow = sh.getLastRow();
+  var rowIdx = -1;
+  var current = null;
+  if (lastRow >= 2) {
+    var data = sh.getRange(2, 1, lastRow - 1, RTO_TRACKING_HEADERS.length).getDisplayValues();
+    for (var i = 0; i < data.length; i++) {
+      if (normalizeDominio_(data[i][0]) === key) { rowIdx = i + 2; current = data[i]; break; }
+    }
+  }
+  if (onlyIfEmpty && current) return null;
+
+  var row = current ? current.slice() : [key, 'No', '', 'No', 'No', '', ''];
+  for (var c = 1; c < RTO_TRACKING_KEYS.length - 1; c++) {
+    var k = RTO_TRACKING_KEYS[c];
+    if (fields.hasOwnProperty(k) && fields[k] !== undefined && fields[k] !== null) {
+      row[c] = String(fields[k]).substring(0, 500);
+    }
+  }
+  row[0] = key;
+  row[RTO_TRACKING_KEYS.length - 1] = Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy HH:mm');
+
+  if (rowIdx === -1) rowIdx = Math.max(lastRow, 1) + 1;
+  sh.getRange(rowIdx, 1, 1, row.length).setNumberFormat('@').setValues([row]);
+
+  var obj = {};
+  for (var j = 1; j < RTO_TRACKING_KEYS.length; j++) obj[RTO_TRACKING_KEYS[j]] = row[j];
+  return obj;
+}
+
+function registerRto_(ss, body) {
+  var key = normalizeDominio_(body.dominio);
+  if (!key) throw new Error('Dominio inválido.');
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(body.nuevaFecha || ''));
+  if (!m) throw new Error('Fecha inválida (se espera AAAA-MM-DD).');
+  var y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
+  if (y < 2000 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) throw new Error('Fecha fuera de rango.');
+
+  var sh = findSheetFlexible_(ss, [SHEET_NAMES.POLIZAS, 'Fichas Polizas', 'Fichas Póliza']);
+  if (!sh) throw new Error('No se encontró la hoja de Fichas Pólizas.');
+  var lastRow = sh.getLastRow();
+  var colA = sh.getRange(1, 1, lastRow, 1).getDisplayValues();
+  var targetRow = -1;
+  for (var r = 2; r < colA.length; r++) {
+    if (normalizeDominio_(colA[r][0]) === key) { targetRow = r + 1; break; }
+  }
+  if (targetRow === -1) throw new Error('El dominio ' + key + ' no está en Fichas Pólizas.');
+
+  var cell = sh.getRange(targetRow, FICHAS_RTO_COL);
+  var previous = cell.getDisplayValue();
+  // Se escribe como texto dd/MM/yyyy: la planilla (locale es_AR) lo convierte en fecha real, sin corrimientos de zona horaria
+  var dd = ('0' + d).slice(-2) + '/' + ('0' + mo).slice(-2) + '/' + y;
+  cell.setValue(dd);
+  SpreadsheetApp.flush();
+  var nowDisplay = cell.getDisplayValue();
+  var raw = cell.getValue();
+  if (!(raw instanceof Date)) {
+    // Fallback si la configuración regional no interpretó la fecha
+    cell.setValue(new Date(y, mo - 1, d, 12, 0, 0));
+    nowDisplay = cell.getDisplayValue();
+  }
+
+  var accion = cleanStr_(body.accion) || 'RTO renovada';
+  var hist = getOrCreateSheet_(ss, SHEET_NAMES.HISTORIAL_RTO, RTO_HISTORY_HEADERS);
+  hist.appendRow([
+    Utilities.formatDate(new Date(), 'America/Argentina/Buenos_Aires', 'dd/MM/yyyy HH:mm'),
+    key, previous, nowDisplay, accion, cleanStr_(body.observaciones).substring(0, 500)
+  ]);
+
+  var tracking = null;
+  if (body.resetSeguimiento) {
+    var f = { msjEnviado: 'No', enviadoTaller: 'No', enviadoRto: 'No' };
+    if (body.observaciones !== undefined) f.observaciones = cleanStr_(body.observaciones);
+    tracking = upsertRtoTracking_(ss, key, f);
+  }
+
+  var tz = ss.getSpreadsheetTimeZone() || 'America/Argentina/Buenos_Aires';
+  var rawAfter = cell.getValue();
+  return {
+    dominio: key,
+    row: targetRow,
+    anterior: previous,
+    rto: rawAfter instanceof Date ? Utilities.formatDate(rawAfter, tz, 'yyyy-MM-dd') : cleanStr_(nowDisplay),
+    rtoDisplay: nowDisplay,
+    tracking: tracking
+  };
 }
 
 /**
