@@ -52,6 +52,15 @@
 
       <!-- Acciones de sincronización y conexión Google Sheets -->
       <div class="topbar-actions">
+        <button type="button" id="openFsModalBtn" class="btn btn-secondary" title="Lista de camiones fuera de servicio">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="6.8" stroke="currentColor" stroke-width="1.7" />
+            <path d="M5.3 14.7L14.7 5.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <span>Fuera de servicio</span>
+          <span class="seg-count" id="fsTopbarCount">0</span>
+        </button>
+
         <button type="button" id="refreshBtn" class="btn btn-secondary" title="Sincronizar datos ahora">
           <svg class="icon-refresh" viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
             <path d="M16.5 10A6.5 6.5 0 1 1 14.6 5.4M16.5 3.5V7H13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
@@ -146,6 +155,9 @@
             </button>
             <button type="button" class="seg-btn" data-base="SIN_BASE" id="segBtnSinBase" hidden role="tab" aria-selected="false">
               Sin Base <span class="seg-count" id="countBaseUnassigned">0</span>
+            </button>
+            <button type="button" class="seg-btn seg-btn-fs" data-base="FUERA_SERVICIO" id="segBtnFueraServicio" hidden role="tab" aria-selected="false">
+              Fuera de servicio <span class="seg-count" id="countBaseFS">0</span>
             </button>
           </div>
         </div>
@@ -248,6 +260,7 @@
 
         <div class="modal-header-actions">
           <!-- Selector / Asignador dinámico de Base (útil si el Sheet aún no tiene columna Base en esa fila) -->
+          <button type="button" id="modalToggleFsBtn" class="btn btn-ghost btn-fs-toggle" title="Agregar o quitar esta unidad de la lista de fuera de servicio">Marcar fuera de servicio</button>
           <div class="base-assign-box">
             <label for="modalBaseAssignSelect">Base:</label>
             <select id="modalBaseAssignSelect" class="apple-select apple-select-sm" title="Asignar o cambiar base operativa">
@@ -391,6 +404,36 @@
             <button type="button" id="saveScriptUrlBtn" class="btn btn-primary">Guardar y Sincronizar</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================== -->
+  <!-- MODAL: LISTA MANUAL DE CAMIONES FUERA DE SERVICIO                    -->
+  <!-- ==================================================================== -->
+  <div id="fsModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-dialog modal-md" role="dialog" aria-modal="true" aria-labelledby="fsModalTitle">
+      <header class="modal-header">
+        <div>
+          <h2 id="fsModalTitle">Camiones fuera de servicio</h2>
+          <p class="modal-subspecs">Los dominios de esta lista salen de la vista general y se ven en gris en el filtro <strong>Fuera de servicio</strong>.</p>
+        </div>
+        <button type="button" id="closeFsModalBtn" class="icon-btn icon-btn-close" aria-label="Cerrar lista">✕</button>
+      </header>
+
+      <div class="settings-body">
+        <div class="form-field">
+          <label for="fsDominioInput">Agregar dominio(s)</label>
+          <div class="fs-add-row">
+            <input type="text" id="fsDominioInput" class="apple-input" placeholder="Ej: AA714WI  (podés pegar varios separados por coma, espacio o renglón)" spellcheck="false" autocomplete="off" />
+            <button type="button" id="fsAddBtn" class="btn btn-primary">Agregar</button>
+          </div>
+          <p class="field-help" id="fsSourceHelp">La lista se guarda en la planilla Maestro (pestaña <strong>Fuera de Servicio</strong>) y se comparte con todos.</p>
+        </div>
+
+        <div id="fsFeedback" class="settings-feedback" hidden></div>
+
+        <ul class="fs-list" id="fsList"></ul>
       </div>
     </div>
   </div>

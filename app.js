@@ -16,7 +16,8 @@
     SCRIPT_URL: 'atego_fleet_apps_script_url_v1',
     BASE_OVERRIDES: 'atego_fleet_base_overrides_v1',
     DENSITY: 'atego_fleet_density_v1',
-    INCLUDE_BLANCO: 'atego_fleet_include_blanco_v1'
+    INCLUDE_BLANCO: 'atego_fleet_include_blanco_v1',
+    FUERA_SERVICIO: 'atego_fleet_fuera_servicio_v1'
   };
 
   // Estado central de la aplicación
@@ -35,13 +36,17 @@
     isLoading: false,
     filters: {
       query: '',
-      base: 'ALL',          // 'ALL' | 'La Plata' | 'Moreno' | 'FLETES_BLANCO' | 'SIN_BASE'
+      base: 'ALL',          // 'ALL' | 'La Plata' | 'Moreno' | 'FLETES_BLANCO' | 'SIN_BASE' | 'FUERA_SERVICIO'
       docStatus: 'ALL',     // 'ALL' | 'VENCIDO' | 'PROXIMO' | 'AL_DIA' | 'EN_TRAMITE' | 'GRIS'
       mecStatus: 'ALL',     // 'ALL' | 'ALERTA' | 'ROJO' | 'AMBAR' | 'OPTIMO'
       includeBlanco: loadBoolStorage(STORAGE_KEYS.INCLUDE_BLANCO, true)
     },
     density: localStorage.getItem(STORAGE_KEYS.DENSITY) || 'comfort',
     localBaseOverrides: loadJsonStorage(STORAGE_KEYS.BASE_OVERRIDES, {}),
+    // Lista manual de dominios fuera de servicio: { DOMINIOKEY: true }
+    fueraServicio: listToKeyMap(loadJsonStorage(STORAGE_KEYS.FUERA_SERVICIO, [])),
+    fueraServicioFromSheet: false,
+    fsSaving: false,
     selectedDominioKey: null,
     autoRefreshTimer: null
   };
@@ -93,6 +98,20 @@
     dom.countBaseMoreno = document.getElementById('countBaseMoreno');
     dom.countBaseBlanco = document.getElementById('countBaseBlanco');
     dom.countBaseUnassigned = document.getElementById('countBaseUnassigned');
+    dom.segBtnFueraServicio = document.getElementById('segBtnFueraServicio');
+    dom.countBaseFS = document.getElementById('countBaseFS');
+
+    // Lista Fuera de Servicio
+    dom.openFsModalBtn = document.getElementById('openFsModalBtn');
+    dom.fsTopbarCount = document.getElementById('fsTopbarCount');
+    dom.fsModalBackdrop = document.getElementById('fsModalBackdrop');
+    dom.closeFsModalBtn = document.getElementById('closeFsModalBtn');
+    dom.fsDominioInput = document.getElementById('fsDominioInput');
+    dom.fsAddBtn = document.getElementById('fsAddBtn');
+    dom.fsList = document.getElementById('fsList');
+    dom.fsFeedback = document.getElementById('fsFeedback');
+    dom.fsSourceHelp = document.getElementById('fsSourceHelp');
+    dom.modalToggleFsBtn = document.getElementById('modalToggleFsBtn');
 
     dom.docFilterSelect = document.getElementById('docFilterSelect');
     dom.mecFilterSelect = document.getElementById('mecFilterSelect');
@@ -219,6 +238,15 @@
     }
 
     dom.legendAlertDays.textContent = String(state.params.docAlertDays);
+
+    // Lista manual de Fuera de Servicio guardada en la planilla (pestaña "Fuera de Servicio")
+    if (!state.isDemo && Array.isArray(payload.fueraServicioManual) && !state.fsSaving) {
+      state.fueraServicio = listToKeyMap(payload.fueraServicioManual);
+      state.fueraServicioFromSheet = true;
+      localStorage.setItem(STORAGE_KEYS.FUERA_SERVICIO, JSON.stringify(getFueraServicioList()));
+    } else if (state.isDemo || !Array.isArray(payload.fueraServicioManual)) {
+      state.fueraServicioFromSheet = false;
+    }
 
     var todayMidnight = getBrowserTodayMidnight();
     state.units = (payload.units || []).map(function (rawUnit, idx) {
@@ -801,6 +829,10 @@
       modalStatusLabel: modalStatusLabel,
       modalPillClass: modalPillClass,
       observacionesMec: m.observacionesMec || '',
+      ultChecklistFecha: formatAnyDateString(m.ultChecklistFecha),
+      ultChecklistChofer: m.ultChecklistChofer || '',
+      ultChecklistResultado: m.ultChecklistResultado || '',
+      ultChecklistComentarios: m.ultChecklistComentarios || '',
       searchKeywords: searchKeywords
     };
   }
@@ -849,8 +881,13 @@
     var countBlanco = 0;
     var countUnassigned = 0;
     var countAllVisiblePool = 0;
+    var countFS = 0;
 
     basePool.forEach(function (u) {
+      if (isUnitFueraServicio(u)) {
+        countFS++;
+        return;
+      }
       if (u.esFleteBlanco) {
         countBlanco++;
       }
@@ -868,9 +905,24 @@
     dom.countBaseBlanco.textContent = String(countBlanco);
     dom.countBaseUnassigned.textContent = String(countUnassigned);
     dom.segBtnSinBase.hidden = countUnassigned === 0 && f.base !== 'SIN_BASE';
+    dom.countBaseFS.textContent = String(countFS);
+    dom.segBtnFueraServicio.hidden = countFS === 0 && f.base !== 'FUERA_SERVICIO';
+    dom.fsTopbarCount.textContent = String(getFueraServicioList().length);
+    var hiddenFsMatches = 0;
 
     // 1. Subconjunto filtrado por Base + Terceros + Buscador (para que los KPIs reflejen la base seleccionada)
     var kpiScopeUnits = state.units.filter(function (u) {
+      var isFS = isUnitFueraServicio(u);
+      if (f.base === 'FUERA_SERVICIO') {
+        if (!isFS) return false;
+        if (q && u.searchBlob.indexOf(q) === -1) return false;
+        return true;
+      }
+      if (isFS) {
+        // Fuera de servicio: no participa de la vista general ni de los KPIs
+        if (q && u.searchBlob.indexOf(q) !== -1) hiddenFsMatches++;
+        return false;
+      }
       if (f.base === 'FLETES_BLANCO') {
         if (!u.esFleteBlanco) return false;
       } else {
@@ -916,7 +968,9 @@
       !f.includeBlanco;
 
     dom.visibleCountLabel.textContent =
-      'Mostrando ' + state.filteredUnits.length + ' de ' + state.units.length + ' unidades';
+      'Mostrando ' + state.filteredUnits.length + ' de ' + state.units.length + ' unidades' +
+      (countFS > 0 && f.base !== 'FUERA_SERVICIO' ? ' · ' + countFS + ' fuera de servicio (no se muestran)' : '') +
+      (hiddenFsMatches > 0 ? ' (' + hiddenFsMatches + ' coincide' + (hiddenFsMatches === 1 ? '' : 'n') + ' con la búsqueda)' : '');
     dom.resetFiltersBtn.hidden = !hasActiveFilters;
 
     syncActiveKpiHighlight();
@@ -1020,11 +1074,14 @@
       laPlata: [],
       moreno: [],
       sinBase: [],
-      blanco: []
+      blanco: [],
+      fueraServicio: []
     };
 
     units.forEach(function (u) {
-      if (u.esFleteBlanco && state.filters.base !== 'La Plata' && state.filters.base !== 'Moreno') {
+      if (isUnitFueraServicio(u)) {
+        groups.fueraServicio.push(u);
+      } else if (u.esFleteBlanco && state.filters.base !== 'La Plata' && state.filters.base !== 'Moreno') {
         groups.blanco.push(u);
       } else if (u.base === 'La Plata') {
         groups.laPlata.push(u);
@@ -1039,7 +1096,8 @@
       { key: 'laPlata', title: 'Base La Plata', cssClass: 'base-lp', list: groups.laPlata },
       { key: 'moreno',  title: 'Base Moreno',   cssClass: 'base-moreno', list: groups.moreno },
       { key: 'sinBase', title: CONFIG.UNASSIGNED_BASE_LABEL || 'Sin Base Asignada', cssClass: 'base-sin', list: groups.sinBase },
-      { key: 'blanco',  title: 'Fletes BLANCO · Unidades Adicionales', cssClass: 'base-blanco', list: groups.blanco }
+      { key: 'blanco',  title: 'Fletes BLANCO · Unidades Adicionales', cssClass: 'base-blanco', list: groups.blanco },
+      { key: 'fueraServicio', title: 'Fuera de servicio', cssClass: 'base-fs', list: groups.fueraServicio }
     ];
 
     var htmlParts = [];
@@ -1073,9 +1131,11 @@
       '      <span class="base-unit-count">' + sec.list.length + (sec.list.length === 1 ? ' móvil' : ' móviles') + '</span>',
       '    </div>',
       '    <div class="base-mini-stats">',
+      (sec.key === 'fueraServicio' ? '<span class="mini-stat-pill">No se controla documentación</span>' : [
       (venc > 0 ? '<span class="mini-stat-pill text-red">' + venc + ' doc. vencida</span>' : ''),
       (prox > 0 ? '<span class="mini-stat-pill text-amber">' + prox + ' próx. vencer</span>' : ''),
-      (mecRed > 0 ? '<span class="mini-stat-pill text-red">' + mecRed + ' alerta mec. roja</span>' : '<span class="mini-stat-pill text-green">Mecánica controlada</span>'),
+      (mecRed > 0 ? '<span class="mini-stat-pill text-red">' + mecRed + ' alerta mec. roja</span>' : '<span class="mini-stat-pill text-green">Mecánica controlada</span>')
+      ].join('')),
       '    </div>',
       '  </div>',
       '  <div class="trucks-grid">',
@@ -1101,7 +1161,8 @@
       brokenZones: unit.mec.brokenZoneIds
     });
 
-    var outClass = unit.doc.isOutOfService ? ' is-out-of-service' : '';
+    var isFS = isUnitFueraServicio(unit);
+    var outClass = (unit.doc.isOutOfService ? ' is-out-of-service' : '') + (isFS ? ' is-fs-manual' : '');
 
     return [
       '<article class="truck-card ' + unit.doc.cardColorClass + outClass + '" tabindex="0" role="button"',
@@ -1117,6 +1178,7 @@
       '  <div class="card-model-line" title="' + escapeAttr(unit.vehiculo + ' · ' + unit.modelo) + '">',
       escapeHtml(unit.shortVehiculo + ' · ' + unit.modelo),
       '  </div>',
+      (isFS ? '  <div class="card-fs-ribbon">FUERA DE SERVICIO</div>' : ''),
       '  <div class="card-footer-badges">',
       '    <span class="card-micro-pill ' + unit.doc.microClass + '" title="Estado Documental">' + escapeHtml(unit.doc.badgeLabel) + '</span>',
       '    <span class="card-micro-pill ' + unit.mec.cardMicroClass + '" title="Estado Mecánico / Service">' + escapeHtml(unit.mec.cardBadgeLabel) + '</span>',
@@ -1168,7 +1230,10 @@
     dom.modalVehiculoTitle.textContent = unit.vehiculo;
     dom.modalModeloBadge.textContent = 'Modelo ' + unit.modelo;
     dom.modalGrupoBadge.hidden = !unit.esFleteBlanco;
-    dom.modalFueraServicioBadge.hidden = !unit.doc.isOutOfService;
+    var unitIsFS = isUnitFueraServicio(unit);
+    dom.modalFueraServicioBadge.hidden = !(unit.doc.isOutOfService || unitIsFS);
+    dom.modalToggleFsBtn.textContent = unitIsFS ? 'Volver a servicio' : 'Marcar fuera de servicio';
+    dom.modalToggleFsBtn.classList.toggle('is-fs', unitIsFS);
     dom.modalSubSpecs.textContent = [unit.tipo, unit.uso, 'Fila Sheet #' + unit.rowNumber].filter(Boolean).join(' · ');
     dom.modalBaseAssignSelect.value = (unit.base === 'La Plata' || unit.base === 'Moreno') ? unit.base : '';
 
@@ -1196,7 +1261,9 @@
         '<span class="doc-counter-chip text-red">FALLA (en rojo): <strong>' + mc.fallas + '</strong></span>',
         '<span class="doc-counter-chip text-green">OK (sano): <strong>' + mc.ok + '</strong></span>',
         (mc.sinDato > 0 ? '<span class="doc-counter-chip" style="color:var(--text-tertiary)">Sin cargar: <strong>' + mc.sinDato + '</strong></span>' : ''),
-        '<span class="doc-counter-chip" style="color:var(--text-secondary)">Total ítems: <strong>' + mc.total + '</strong></span>'
+        (unit.mec.ultChecklistFecha && unit.mec.ultChecklistFecha !== '—'
+          ? '<span class="doc-counter-chip" style="color:var(--apple-blue)">Últ. form: <strong>' + escapeHtml(unit.mec.ultChecklistFecha) + '</strong></span>'
+          : '')
       ].join('');
     }
 
@@ -1308,11 +1375,16 @@
     if (unit.observacionesDoc) {
       obsLines.push('<p class="obs-line"><strong>Documentación / General:</strong> ' + escapeHtml(unit.observacionesDoc) + '</p>');
     }
-    if (unit.mec.observacionesMec) {
-      obsLines.push('<p class="obs-line"><strong>Taller / Flota:</strong> ' + escapeHtml(unit.mec.observacionesMec) + '</p>');
+    if (unit.mec.ultChecklistFecha && unit.mec.ultChecklistFecha !== '—') {
+      var chkMeta = [unit.mec.ultChecklistFecha];
+      if (unit.mec.ultChecklistChofer) chkMeta.push(unit.mec.ultChecklistChofer);
+      if (unit.mec.ultChecklistResultado) chkMeta.push(unit.mec.ultChecklistResultado);
+      obsLines.push('<p class="obs-line"><strong>Último checklist conductor:</strong> ' + escapeHtml(chkMeta.join(' · ')) + '</p>');
     }
-    if (unit.mec.ultServiceFechaReg) {
-      obsLines.push('<p class="obs-line"><strong>Último service registrado:</strong> ' + escapeHtml(unit.mec.ultServiceFechaReg) + '</p>');
+    if (unit.mec.ultChecklistComentarios) {
+      obsLines.push('<p class="obs-line"><strong>Comentario del conductor:</strong> ' + escapeHtml(unit.mec.ultChecklistComentarios) + '</p>');
+    } else if (unit.mec.observacionesMec) {
+      obsLines.push('<p class="obs-line"><strong>Checklist / Taller:</strong> ' + escapeHtml(unit.mec.observacionesMec) + '</p>');
     }
     if (unit.mec.fechaUltControl && unit.mec.fechaUltControl !== '—') {
       obsLines.push('<p class="obs-line"><strong>Último control kilometraje:</strong> ' + escapeHtml(unit.mec.fechaUltControl) + '</p>');
@@ -1542,6 +1614,49 @@
       }
     });
 
+    // Lista manual de Fuera de Servicio
+    dom.openFsModalBtn.addEventListener('click', openFsModal);
+    dom.closeFsModalBtn.addEventListener('click', closeFsModal);
+    dom.fsModalBackdrop.addEventListener('click', function (e) {
+      if (e.target === dom.fsModalBackdrop) closeFsModal();
+    });
+    dom.fsAddBtn.addEventListener('click', addDominiosFromInput);
+    dom.fsDominioInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addDominiosFromInput();
+      }
+    });
+    dom.fsDominioInput.addEventListener('paste', function () {
+      setTimeout(function () {
+        if (/[\s,;]/.test(dom.fsDominioInput.value.trim())) addDominiosFromInput();
+      }, 0);
+    });
+    dom.fsList.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-fs-remove]');
+      if (!btn) return;
+      var key = btn.getAttribute('data-fs-remove');
+      var map = cloneMap(state.fueraServicio);
+      delete map[key];
+      persistFueraServicio(map, key + ' volvió a la vista general.');
+    });
+    dom.modalToggleFsBtn.addEventListener('click', function () {
+      if (!state.selectedDominioKey) return;
+      var key = state.selectedDominioKey;
+      var map = cloneMap(state.fueraServicio);
+      var msg;
+      if (map[key]) {
+        delete map[key];
+        msg = key + ' volvió a la vista general.';
+      } else {
+        map[key] = true;
+        msg = key + ' marcado fuera de servicio.';
+      }
+      persistFueraServicio(map, msg);
+      var u = findUnitByKey(key);
+      if (u) renderTruckModal(u);
+    });
+
     // Modal de Configuración de Google Sheets
     dom.openSettingsBtn.addEventListener('click', openSettingsModal);
     dom.closeSettingsModalBtn.addEventListener('click', closeSettingsModal);
@@ -1597,6 +1712,11 @@
         return;
       }
 
+      if (!dom.fsModalBackdrop.hidden) {
+        if (e.key === 'Escape') closeFsModal();
+        return;
+      }
+
       var tag = (document.activeElement && document.activeElement.tagName) || '';
       var isTyping = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
 
@@ -1634,6 +1754,154 @@
     localStorage.setItem(STORAGE_KEYS.INCLUDE_BLANCO, '1');
 
     setBaseFilter('ALL');
+  }
+
+  /* ========================================================================
+     LISTA MANUAL DE CAMIONES FUERA DE SERVICIO
+     - Se guarda en la planilla (pestaña "Fuera de Servicio") vía doPost del Web App.
+     - Copia local en localStorage (respaldo y Modo Demo).
+     ======================================================================== */
+
+  function isUnitFueraServicio(unit) {
+    return Boolean(unit && state.fueraServicio[unit.dominioKey]);
+  }
+
+  function listToKeyMap(list) {
+    var map = {};
+    (Array.isArray(list) ? list : []).forEach(function (d) {
+      var k = normalizeDominioKey(d);
+      if (k) map[k] = true;
+    });
+    return map;
+  }
+
+  function cloneMap(map) {
+    var out = {};
+    Object.keys(map || {}).forEach(function (k) { out[k] = map[k]; });
+    return out;
+  }
+
+  function getFueraServicioList() {
+    return Object.keys(state.fueraServicio).sort();
+  }
+
+  function openFsModal() {
+    dom.fsFeedback.hidden = true;
+    dom.fsDominioInput.value = '';
+    renderFsList();
+    dom.fsModalBackdrop.hidden = false;
+    document.body.style.overflow = 'hidden';
+    setTimeout(function () { dom.fsDominioInput.focus(); }, 50);
+  }
+
+  function closeFsModal() {
+    dom.fsModalBackdrop.hidden = true;
+    if (dom.truckModalBackdrop.hidden && dom.settingsModalBackdrop.hidden) {
+      document.body.style.overflow = '';
+    }
+  }
+
+  function renderFsList() {
+    var list = getFueraServicioList();
+    var url = getConfiguredScriptUrl();
+    dom.fsSourceHelp.innerHTML = (url && !state.isDemo)
+      ? 'La lista se guarda en la planilla Maestro (pestaña <strong>Fuera de Servicio</strong>) y la ve todo el equipo.'
+      : 'Modo Demo / sin conexión: la lista se guarda solo en este navegador.';
+
+    if (!list.length) {
+      dom.fsList.innerHTML = '<li class="fs-list-empty">No hay camiones cargados como fuera de servicio.</li>';
+      return;
+    }
+    dom.fsList.innerHTML = list.map(function (key) {
+      var u = findUnitByKey(key);
+      var info = u
+        ? escapeHtml([u.shortVehiculo || u.vehiculo, u.modelo, u.esFleteBlanco ? 'Fletes BLANCO' : (u.base || 'Sin base')].filter(Boolean).join(' · '))
+        : 'No figura en Fichas Pólizas — revisá el dominio';
+      return [
+        '<li class="fs-item">',
+        '  <span class="fs-item-plate">' + escapeHtml(u ? u.dominio : key) + '</span>',
+        '  <span class="fs-item-info' + (u ? '' : ' is-unknown') + '">' + info + '</span>',
+        '  <button type="button" class="fs-item-remove" data-fs-remove="' + escapeAttr(key) + '" title="Quitar de la lista">Quitar</button>',
+        '</li>'
+      ].join('');
+    }).join('\n');
+  }
+
+  function addDominiosFromInput() {
+    var raw = dom.fsDominioInput.value || '';
+    // Reconoce patentes con o sin espacios (AA 714 WI / AAA 123); si no, separa por coma/renglón
+    var plateMatches = raw.toUpperCase().match(/\b[A-Z]{2}\s?\d{3}\s?[A-Z]{2}\b|\b[A-Z]{3}\s?\d{3}\b/g);
+    var tokens = (plateMatches && plateMatches.length ? plateMatches : raw.split(/[,;\n\t]+/))
+      .map(normalizeDominioKey).filter(Boolean);
+    if (!tokens.length) return;
+    var map = cloneMap(state.fueraServicio);
+    var added = [];
+    var unknown = [];
+    tokens.forEach(function (k) {
+      if (!map[k]) {
+        map[k] = true;
+        added.push(k);
+        if (!findUnitByKey(k)) unknown.push(k);
+      }
+    });
+    dom.fsDominioInput.value = '';
+    if (!added.length) {
+      showFsFeedback('Ese dominio ya estaba en la lista.', true);
+      return;
+    }
+    var msg = 'Agregado' + (added.length > 1 ? 's: ' : ': ') + added.join(', ') + '.';
+    if (unknown.length) msg += ' Ojo: ' + unknown.join(', ') + ' no figura en la flota.';
+    persistFueraServicio(map, msg);
+  }
+
+  function persistFueraServicio(newMap, okMessage) {
+    state.fueraServicio = newMap;
+    var list = getFueraServicioList();
+    localStorage.setItem(STORAGE_KEYS.FUERA_SERVICIO, JSON.stringify(list));
+    applyFiltersAndRender();
+    renderFsList();
+
+    var url = getConfiguredScriptUrl();
+    if (!url || state.isDemo) {
+      showFsFeedback(okMessage + ' (guardado en este navegador)', true);
+      return;
+    }
+
+    state.fsSaving = true;
+    showFsFeedback('Guardando en la planilla...', true);
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'setFueraServicio', dominios: list })
+    })
+      .then(function (resp) { return resp.json(); })
+      .then(function (data) {
+        if (!data || data.ok === false) {
+          throw new Error((data && data.error) || 'Respuesta inválida');
+        }
+        if (Array.isArray(data.fueraServicioManual)) {
+          state.fueraServicio = listToKeyMap(data.fueraServicioManual);
+          localStorage.setItem(STORAGE_KEYS.FUERA_SERVICIO, JSON.stringify(getFueraServicioList()));
+          state.fueraServicioFromSheet = true;
+        }
+        showFsFeedback(okMessage + ' Guardado en la planilla.', true);
+      })
+      .catch(function (err) {
+        console.error('No se pudo guardar la lista Fuera de Servicio:', err);
+        showFsFeedback('Se aplicó en este navegador, pero no se pudo guardar en la planilla (' + err.message + '). Revisá que el Apps Script esté actualizado.', false);
+      })
+      .finally(function () {
+        state.fsSaving = false;
+        applyFiltersAndRender();
+        renderFsList();
+      });
+  }
+
+  function showFsFeedback(msg, isOk) {
+    dom.fsFeedback.hidden = false;
+    dom.fsFeedback.textContent = msg;
+    dom.fsFeedback.classList.toggle('is-ok', Boolean(isOk));
+    dom.fsFeedback.classList.toggle('is-err', !isOk);
   }
 
   function applyDensityUI(density) {

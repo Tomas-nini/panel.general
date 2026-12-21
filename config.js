@@ -14,6 +14,9 @@ window.FLEET_CONFIG = {
   // ID del Google Sheet maestro vinculado
   SPREADSHEET_ID: '1-7_oVBWSjl-7opbcGPUUhook96CA1rXx7Qpl8Bm3s1g',
 
+  // ID del Google Sheet automático donde caen los formularios diarios de los conductores (pestaña "Checklists")
+  CHECKLIST_FORM_SPREADSHEET_ID: '1UGvMd_SLmtNkALii9HODxHhrRebNHZPzOh56QGGT7hY',
+
   // Título y metadatos del panel
   APP_TITLE: 'Flota Mercedes-Benz Atego',
   APP_SUBTITLE: 'Supervisión Documental y Checklist Mecánico (OK / FALLA)',

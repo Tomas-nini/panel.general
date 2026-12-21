@@ -2115,3 +2115,84 @@ select {
     display: none;
   }
 }
+
+
+/* ==========================================================================
+   FUERA DE SERVICIO (lista manual)
+   ========================================================================== */
+.base-fs .base-indicator-pill { background: #8E8E93; }
+.seg-btn-fs.is-active .seg-count { background: rgba(142, 142, 147, 0.18); color: #48484A; }
+
+.truck-card.is-fs-manual {
+  background: #F2F2F4;
+  filter: grayscale(1);
+  opacity: 0.72;
+}
+.truck-card.is-fs-manual:hover { opacity: 0.95; }
+.card-fs-ribbon {
+  width: 100%;
+  text-align: center;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #fff;
+  background: #636366;
+  border-radius: 5px;
+  padding: 2px 0;
+  margin-bottom: 4px;
+}
+
+.fs-add-row { display: flex; gap: 8px; }
+.fs-add-row .apple-input { flex: 1; }
+
+.fs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.fs-list-empty {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  padding: 10px 2px;
+}
+.fs-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  background: #FAFAFC;
+}
+.fs-item-plate {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.84rem;
+}
+.fs-item-info {
+  flex: 1;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fs-item-info.is-unknown { color: var(--apple-amber); }
+.fs-item-remove {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 7px;
+}
+.fs-item-remove:hover { background: var(--apple-red-soft); color: var(--apple-red-dark); }
+.btn-fs-toggle { font-size: 0.8rem; }
+.btn-fs-toggle.is-fs { color: var(--apple-green-dark); }
