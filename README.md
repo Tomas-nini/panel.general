@@ -9,12 +9,14 @@ Aplicación web minimalista (SPA estática compatible 100% con **GitHub Pages**)
 ```text
 ├── index.html          # Interfaz principal SPA estilo Apple Minimalista
 ├── styles.css          # Sistema visual (#F5F5F7, tarjetas blancas, bocetos SVG interactivos)
+├── acceso.js          # Pide la clave de acceso y la agrega a cada pedido al servidor
 ├── config.js           # URL de Google Apps Script, catálogo de 14 habilitaciones y 16 rubros mecánicos
 ├── truck-svgs.js       # SVGs del Mercedes-Benz Atego (vista aérea para grilla y vista 3/4 para resumen)
 ├── demo-data.js        # Modo Demo realista (129 unidades Flota Principal + 7 Fletes BLANCO)
 ├── app.js              # Motor de fechas dinámico (new Date()), filtros por base y diagnóstico mecánico
 ├── .nojekyll           # Desactiva Jekyll en GitHub Pages para servir archivos estáticos directos
 └── apps-script/
+    ├── Acceso.gs       # Control de la clave de acceso
     └── Code.gs         # API Web App JSON para publicar en el Google Sheet maestro
 ```
 
@@ -30,6 +32,7 @@ El panel lee las tres hojas exactas del libro maestro:
 ### Pasos en Google Sheets:
 1. Abrí tu Google Sheet maestro y entrá a **Extensiones → Apps Script**.
 2. Borrá el contenido inicial de `Code.gs` y pegá el código completo de [`apps-script/Code.gs`](apps-script/Code.gs).
+   Creá también un archivo por cada `.gs` restante de `apps-script/`. Después elegí la función `generarClavePanel`, tocá **Ejecutar** y copiá la clave del registro. Sin clave, el servidor no entrega datos.
 3. Hacé clic en **Implementar → Nueva implementación**.
 4. Elegí tipo **Aplicación web** y configurá:
    - **Ejecutar como:** *Yo*

@@ -405,7 +405,7 @@ async function apiGet(paramsObj) {
     url.searchParams.set('key', state.accessKey);
   }
 
-  const response = await fetch(url.toString(), {
+  const response = await window.PanelAcceso.fetch(url.toString(), {
     method: 'GET',
     redirect: 'follow',
     cache: 'no-store'
@@ -432,7 +432,7 @@ async function apiPost(payloadObj) {
     bodyToSend.key = state.accessKey;
   }
 
-  const response = await fetch(state.apiUrl, {
+  const response = await window.PanelAcceso.fetch(state.apiUrl, {
     method: 'POST',
     redirect: 'follow',
     headers: {
