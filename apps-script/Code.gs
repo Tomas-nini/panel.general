@@ -105,6 +105,9 @@ function onOpen() {
  * para no fallar nunca por permisos cruzados entre cuentas de Google en llamadas públicas Web App.
  */
 function doGet(e) {
+  var rechazo = rechazoPorClave_(e); // Acceso.gs
+  if (rechazo) return rechazo;
+
   // Módulo Siniestros (Siniestros.gs): ?module=siniestros&action=list|files|fileContent|init
   if (e && e.parameter && e.parameter.module === 'siniestros') {
     return SiniestrosModule.handleGet(e);
@@ -265,6 +268,9 @@ function writeFueraServicioList_(ss, dominios) {
  *                      → escribe la fecha en Fichas Pólizas!M (fuente de la app) + "Historial RTO"
  */
 function doPost(e) {
+  var rechazo = rechazoPorClave_(e); // Acceso.gs
+  if (rechazo) return rechazo;
+
   // Módulo Siniestros (Siniestros.gs): body {module:'siniestros', action:'sync'|'updateCase'}
   // Va antes del lock del panel: usa su propio lock para no bloquear RTO / Fuera de servicio.
   try {

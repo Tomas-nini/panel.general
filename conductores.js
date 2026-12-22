@@ -258,7 +258,7 @@
     if (!st.people.length) dom.foot.textContent = 'Cargando conductores desde la planilla…';
 
     var sep = url.indexOf('?') === -1 ? '?' : '&';
-    fetch(url + sep + 'module=conductores&action=list&_ts=' + Date.now(), { cache: 'no-store' })
+    window.PanelAcceso.fetch(url + sep + 'module=conductores&action=list&_ts=' + Date.now(), { cache: 'no-store' })
       .then(function (resp) { return resp.json(); })
       .then(function (data) {
         if (!data || data.ok === false || !Array.isArray(data.conductores)) {

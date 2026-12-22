@@ -75,7 +75,7 @@
       if (!url || state.isDemo) {
         return Promise.reject(new Error('Modo Demo: sin conexión con la planilla'));
       }
-      return fetch(url, {
+      return window.PanelAcceso.fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(body)
@@ -228,7 +228,7 @@
     var sep = url.indexOf('?') === -1 ? '?' : '&';
     var fetchUrl = url + sep + '_ts=' + Date.now();
 
-    fetch(fetchUrl, { method: 'GET', cache: 'no-store' })
+    window.PanelAcceso.fetch(fetchUrl, { method: 'GET', cache: 'no-store' })
       .then(function (resp) {
         if (!resp.ok) {
           throw new Error('HTTP ' + resp.status);
@@ -1917,7 +1917,7 @@
 
     state.fsSaving = true;
     showFsFeedback('Guardando en la planilla...', true);
-    fetch(url, {
+    window.PanelAcceso.fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'setFueraServicio', dominios: list })

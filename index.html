@@ -862,7 +862,7 @@
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
-                Extraído del PDF · Solo lectura
+                <span id="roOrigen">Extraído del PDF · Solo lectura</span>
               </span>
             </div>
 
@@ -897,6 +897,16 @@
               <div class="readonly-cell readonly-cell-wide">
                 <span class="ro-label">Compañía de seguro del tercero</span>
                 <span id="roSeguroTercero" class="ro-value">—</span>
+              </div>
+
+              <div id="roLugarCell" class="readonly-cell readonly-cell-wide hidden">
+                <span class="ro-label">Lugar</span>
+                <span id="roLugar" class="ro-value">—</span>
+              </div>
+
+              <div id="roTelefonoCell" class="readonly-cell readonly-cell-wide hidden">
+                <span class="ro-label">Teléfono del tercero</span>
+                <a id="roTelefono" class="ro-value" href="#">—</a>
               </div>
 
               <div id="roResolucionCell" class="readonly-cell readonly-cell-wide hidden">
@@ -1285,6 +1295,7 @@
 
   <!-- Scripts modulares compatibles tanto con GitHub Pages como con apertura local file:// -->
   <script src="config.js"></script>
+  <script src="acceso.js"></script>
   <script src="truck-svgs.js"></script>
   <script src="demo-data.js"></script>
   <script src="app.js"></script>
