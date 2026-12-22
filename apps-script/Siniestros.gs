@@ -69,7 +69,9 @@ const CONFIG = {
 };
 
 /**
- * Esquema exacto de columnas de la hoja SINIESTROS (14 columnas: A..N)
+ * Esquema exacto de columnas de la hoja SINIESTROS (18 columnas: A..R).
+ * HORA, LUGAR y TELEFONO solo vienen de la app de conductores. FUENTE es 'APP'
+ * mientras falta el PDF de la denuncia y 'APP + DENUNCIA' cuando ya se leyó.
  */
 const SINIESTROS_HEADERS = [
   'ID',
@@ -85,8 +87,20 @@ const SINIESTROS_HEADERS = [
   'NRO_DENUNCIA',
   'FOLDER_ID',
   'FOLDER_URL',
-  'FECHA_RESOLUCION'
+  'FECHA_RESOLUCION',
+  'HORA_SINIESTRO',
+  'LUGAR',
+  'TELEFONO_TERCERO',
+  'FUENTE'
 ];
+
+// Archivo que deja la app de conductores en cada carpeta que carga
+const APP_JSON_NAME = 'Datos del siniestro.json';
+const FUENTE_APP = 'APP';
+const FUENTE_APP_DENUNCIA = 'APP + DENUNCIA';
+// La corrida automática busca la denuncia de los casos de la app durante estos días.
+// "Sincronizar Drive" la busca en todos.
+const DIAS_ESPERA_DENUNCIA = 30;
 
 const LOGS_HEADERS = [
   'TIMESTAMP',
@@ -363,25 +377,15 @@ function syncDriveFolders_(originTag) {
       const folderUrl = folder.getUrl();
 
       try {
-        const folderMeta = parseFolderName_(folderName);
-        if (!folderMeta.valid) {
+        const lectura = leerCarpetaSiniestro_(folder, folderName);
+        if (lectura.motivo) {
           summary.skipped++;
-          const msg = 'Nomenclatura de carpeta inválida (esperado "PATENTE, FECHA, APELLIDO"): ' + folderName;
-          summary.errors.push({ folder: folderName, reason: msg });
-          writeLog_('WARN', originTag || 'SYNC', folderName, msg);
+          summary.errors.push({ folder: folderName, reason: lectura.motivo });
+          writeLog_('WARN', originTag || 'SYNC', folderName, lectura.motivo);
           continue;
         }
-
-        const pdfFile = findMainPdfInFolder_(folder, folderName, folderMeta);
-        if (!pdfFile) {
-          summary.skipped++;
-          const msg = 'No se encontró el archivo PDF del informe dentro de la carpeta: ' + folderName;
-          summary.errors.push({ folder: folderName, reason: msg });
-          writeLog_('WARN', originTag || 'SYNC', folderName, msg);
-          continue;
-        }
-
-        const parsedPdf = extractSiniestroDataFromPdf_(pdfFile, folderMeta);
+        const folderMeta = lectura.meta;
+        const datos = lectura.datos;
 
         const nowIso = formatIsoNow_();
         const uniqueId = generateSiniestroId_(folderMeta.fechaIso);
@@ -390,17 +394,21 @@ function syncDriveFolders_(originTag) {
           uniqueId,                          // 1. ID
           folderMeta.fechaIso,               // 2. FECHA_SINIESTRO (YYYY-MM-DD)
           nowIso,                            // 3. FECHA_CARGA (ISO timestamp)
-          parsedPdf.patentePropia,           // 4. PATENTE_PROPIA
-          parsedPdf.conductor,               // 5. CONDUCTOR
-          parsedPdf.patenteTercero,          // 6. PATENTE_TERCERO
-          parsedPdf.tercero,                 // 7. TERCERO
-          parsedPdf.seguroTercero,           // 8. SEGURO_TERCERO
-          parsedPdf.breveRelato,             // 9. BREVE_RELATO
+          textoCelda_(datos.patentePropia),           // 4. PATENTE_PROPIA
+          textoCelda_(datos.conductor),               // 5. CONDUCTOR
+          textoCelda_(datos.patenteTercero),          // 6. PATENTE_TERCERO
+          textoCelda_(datos.tercero),                 // 7. TERCERO
+          textoCelda_(datos.seguroTercero),           // 8. SEGURO_TERCERO
+          textoCelda_(datos.breveRelato),             // 9. BREVE_RELATO
           'Pendiente',                       // 10. ESTADO
           '',                                // 11. NRO_DENUNCIA (vacío por defecto)
           folderId,                          // 12. FOLDER_ID
           folderUrl,                         // 13. FOLDER_URL
-          ''                                 // 14. FECHA_RESOLUCION
+          '',                                // 14. FECHA_RESOLUCION
+          textoCelda_(lectura.hora),         // 15. HORA_SINIESTRO
+          textoCelda_(lectura.lugar),        // 16. LUGAR
+          textoCelda_(lectura.telefono),     // 17. TELEFONO_TERCERO
+          lectura.fuente                     // 18. FUENTE
         ];
 
         sheet.appendRow(newRow);
@@ -411,7 +419,7 @@ function syncDriveFolders_(originTag) {
           'INFO',
           originTag || 'SYNC',
           uniqueId,
-          'Registrado desde "' + folderName + '" (PDF: ' + pdfFile.getName() + ').'
+          'Registrado desde "' + folderName + '" (' + lectura.origen + ').'
         );
       } catch (folderErr) {
         const reason = folderErr && folderErr.message ? folderErr.message : String(folderErr);
@@ -420,11 +428,159 @@ function syncDriveFolders_(originTag) {
       }
     }
 
+    summary.completed = completarCasosDeApp_(sheet, startTime, originTag || 'SYNC');
+
     SpreadsheetApp.flush();
     return summary;
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Reúne los datos de una carpeta: los que cargó la app de conductores (si los hay)
+ * y los del PDF de la denuncia (si ya está). Devuelve { motivo } si falta algo
+ * para registrar el caso.
+ */
+function leerCarpetaSiniestro_(folder, folderName) {
+  const app = leerDatosDeApp_(folder);
+  let meta = parseFolderName_(folderName);
+  if (!meta.valid && app) meta = metaDesdeApp_(app);
+  if (!meta.valid) {
+    return { motivo: 'Nomenclatura de carpeta inválida (esperado "PATENTE DD.MM.AA APELLIDO"): ' + folderName };
+  }
+
+  const pdf = buscarDenuncia_(folder, folderName, meta, Boolean(app));
+  if (!app && !pdf) {
+    return { motivo: 'No se encontró el archivo PDF del informe dentro de la carpeta: ' + folderName };
+  }
+
+  const delPdf = pdf ? extractSiniestroDataFromPdf_(pdf, meta) : null;
+  if (!app) {
+    return { meta: meta, datos: delPdf, hora: '', lugar: '', telefono: '', fuente: '', origen: 'PDF: ' + pdf.getName() };
+  }
+
+  return {
+    meta: meta,
+    datos: combinarConDenuncia_({
+      patentePropia: meta.patente,
+      conductor: meta.conductor,
+      patenteTercero: 'Sin datos',
+      tercero: app.huboTercero === false ? 'Sin tercero' : 'Sin datos',
+      seguroTercero: 'Sin datos',
+      breveRelato: String(app.relato || '').trim() || 'Sin relato cargado por el conductor.'
+    }, delPdf),
+    hora: String(app.hora || '').trim(),
+    lugar: [app.calle, app.localidad].map(function(v) { return String(v || '').trim(); }).filter(Boolean).join(', '),
+    telefono: String(app.telefonoTercero || '').trim(),
+    fuente: pdf ? FUENTE_APP_DENUNCIA : FUENTE_APP,
+    origen: 'app de conductores' + (pdf ? ' y PDF: ' + pdf.getName() : '')
+  };
+}
+
+/** Lee el JSON de la app de conductores, o null si la carpeta se armó a mano. */
+function leerDatosDeApp_(folder) {
+  const files = folder.getFilesByName(APP_JSON_NAME);
+  while (files.hasNext()) {
+    const file = files.next();
+    if (file.isTrashed()) continue;
+    const data = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
+    if (data && typeof data === 'object') return data;
+  }
+  return null;
+}
+
+/** Datos de la carpeta tomados del JSON, por si alguien le cambió el nombre. */
+function metaDesdeApp_(app) {
+  const patente = normalizePatente_(app.patente);
+  const fechaIso = parseFlexibleDateToIso_(app.fecha);
+  const conductor = cleanPersonName_(app.apellido || app.conductor).toUpperCase();
+  if (!patente || !fechaIso || !conductor) return { valid: false };
+  return { valid: true, patente: patente, fechaRaw: app.fecha, fechaIso: fechaIso, conductor: conductor };
+}
+
+/**
+ * En las carpetas de la app solo cuenta como denuncia un PDF con la patente en el
+ * nombre: otro PDF suelto (por ejemplo, la póliza del tercero) no lo es.
+ */
+function buscarDenuncia_(folder, folderName, meta, esDeApp) {
+  const pdf = findMainPdfInFolder_(folder, folderName, meta);
+  if (!pdf || !esDeApp) return pdf;
+  const nombre = normalizeComparisonKey_(pdf.getName()).replace(/\s+/g, '');
+  return nombre.indexOf(meta.patente.replace(/\s+/g, '').toLowerCase()) !== -1 ? pdf : null;
+}
+
+/** Los datos de la denuncia reemplazan a los anteriores, salvo los que no trae. */
+function combinarConDenuncia_(base, delPdf) {
+  const out = {};
+  Object.keys(base).forEach(function(k) {
+    const v = delPdf ? String(delPdf[k] || '').trim() : '';
+    out[k] = v && !/^sin (datos|relato)/i.test(v) ? v : base[k];
+  });
+  return out;
+}
+
+/**
+ * Busca la denuncia de los casos que entraron por la app y completa tercero,
+ * patente, seguro y relato. No toca Estado ni N° de denuncia.
+ */
+function completarCasosDeApp_(sheet, startTime, originTag) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return 0;
+  const rows = sheet.getRange(2, 1, lastRow - 1, SINIESTROS_HEADERS.length).getValues();
+  const limite = Date.now() - DIAS_ESPERA_DENUNCIA * 24 * 60 * 60 * 1000;
+  let completados = 0;
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (String(row[17] || '').trim() !== FUENTE_APP) continue;
+    if (Date.now() - startTime > CONFIG.MAX_SYNC_RUNTIME_MS) break;
+    const cargado = parseIsoToDate_(normalizeSheetTimestampToIso_(row[2]));
+    if (originTag === 'SYNC_TRIGGER' && cargado && cargado.getTime() < limite) continue;
+
+    const id = String(row[0]);
+    try {
+      const folder = DriveApp.getFolderById(String(row[11]).trim());
+      const folderName = folder.getName().trim();
+      let meta = parseFolderName_(folderName);
+      if (!meta.valid) meta = { valid: true, patente: String(row[3]), conductor: String(row[4]) };
+      const pdf = buscarDenuncia_(folder, folderName, meta, true);
+      if (!pdf) continue;
+
+      const datos = combinarConDenuncia_({
+        patentePropia: String(row[3]),
+        conductor: String(row[4]),
+        patenteTercero: String(row[5]),
+        tercero: String(row[6]),
+        seguroTercero: String(row[7]),
+        breveRelato: String(row[8])
+      }, extractSiniestroDataFromPdf_(pdf, meta));
+      escribirDatosCaso_(sheet, i + 2, datos);
+      sheet.getRange(i + 2, 18).setValue(FUENTE_APP_DENUNCIA);
+      completados++;
+      writeLog_('INFO', originTag, id, 'Completado con la denuncia (PDF: ' + pdf.getName() + ').');
+    } catch (err) {
+      writeLog_('ERROR', originTag, id, 'No se pudo completar con la denuncia: ' + (err && err.message ? err.message : err));
+    }
+  }
+  return completados;
+}
+
+/** Escribe las columnas D..I (datos del informe) de un caso. */
+function escribirDatosCaso_(sheet, rowNumber, d) {
+  sheet.getRange(rowNumber, 4, 1, 6).setValues([[
+    textoCelda_(d.patentePropia), textoCelda_(d.conductor), textoCelda_(d.patenteTercero),
+    textoCelda_(d.tercero), textoCelda_(d.seguroTercero), textoCelda_(d.breveRelato)
+  ]]);
+}
+
+/**
+ * Evita que Sheets convierta un texto en fórmula, número u hora. El apóstrofo
+ * inicial no se ve en la celda ni vuelve al leerla.
+ */
+function textoCelda_(valor) {
+  const s = String(valor === null || typeof valor === 'undefined' ? '' : valor);
+  return /^[=+\-@'\d]/.test(s) ? "'" + s : s;
 }
 
 /**
@@ -1052,7 +1208,11 @@ function getAllSiniestros_() {
       nroDenuncia: String(row[10] || '').trim(),
       folderId: String(row[11] || '').trim(),
       folderUrl: String(row[12] || '').trim(),
-      fechaResolucion: fechaResolucionIso
+      fechaResolucion: fechaResolucionIso,
+      hora: String(row[14] || '').trim(),
+      lugar: String(row[15] || '').trim(),
+      telefonoTercero: String(row[16] || '').trim(),
+      fuente: String(row[17] || '').trim()
     });
   }
 
@@ -1471,7 +1631,7 @@ function ensureSheetsStructure_(optionalSpreadsheet) {
       .setBackground('#F5F5F7')
       .setFontColor('#1D1D1F');
   } else {
-    // Asegurar columna 14 (FECHA_RESOLUCION) si la hoja tenía 13 columnas previas
+    // Agregar los encabezados nuevos si la hoja se creó con menos columnas
     const lastCol = siniestrosSheet.getLastColumn();
     if (lastCol < SINIESTROS_HEADERS.length) {
       siniestrosSheet.getRange(1, 1, 1, SINIESTROS_HEADERS.length).setValues([SINIESTROS_HEADERS]);
@@ -2203,12 +2363,12 @@ function reprocesarSiniestros() {
       var folder = DriveApp.getFolderById(folderId);
       var meta = parseFolderName_(folder.getName());
       if (!meta.valid) continue;
-      var pdf = findMainPdfInFolder_(folder, folder.getName(), meta);
-      if (!pdf) continue;
-      var d = extractSiniestroDataFromPdf_(pdf, meta);
-      sheet.getRange(i + 2, 4, 1, 6).setValues([[
-        d.patentePropia, d.conductor, d.patenteTercero, d.tercero, d.seguroTercero, d.breveRelato
-      ]]);
+      // Los casos de la app todavía sin denuncia los completa la sincronización
+      var fuente = String(rows[i][17] || '').trim();
+      if (fuente === FUENTE_APP) continue;
+      var lectura = leerCarpetaSiniestro_(folder, folder.getName().trim());
+      if (lectura.motivo) continue;
+      escribirDatosCaso_(sheet, i + 2, lectura.datos);
       updated++;
     } catch (err) {
       writeLog_('ERROR', 'REPROCESAR', folderId, err && err.message ? err.message : String(err));

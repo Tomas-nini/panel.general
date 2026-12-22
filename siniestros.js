@@ -172,6 +172,11 @@ function cacheDomElements() {
   dom.roResolucionCell = SN_ROOT.getElementById('roResolucionCell');
   dom.roFechaResolucion = SN_ROOT.getElementById('roFechaResolucion');
   dom.roBreveRelato = SN_ROOT.getElementById('roBreveRelato');
+  dom.roOrigen = SN_ROOT.getElementById('roOrigen');
+  dom.roLugarCell = SN_ROOT.getElementById('roLugarCell');
+  dom.roLugar = SN_ROOT.getElementById('roLugar');
+  dom.roTelefonoCell = SN_ROOT.getElementById('roTelefonoCell');
+  dom.roTelefono = SN_ROOT.getElementById('roTelefono');
 
   // Documentación bajo demanda
   dom.drawerDriveFolderLink = SN_ROOT.getElementById('drawerDriveFolderLink');
@@ -518,6 +523,8 @@ async function handleManualDriveSync() {
     if (s.imported > 0) {
       const label = s.imported === 1 ? '1 nuevo siniestro registrado' : `${s.imported} nuevos siniestros registrados`;
       showToast(`Sincronización completa: ${label}`);
+    } else if (s.completed > 0) {
+      showToast(s.completed === 1 ? '1 caso completado con la denuncia' : `${s.completed} casos completados con la denuncia`);
     } else if (s.errors && s.errors.length > 0) {
       showToast(`Sincronizado con ${s.errors.length} observación(es): ${s.errors[0].reason}`, true);
     } else {
@@ -723,7 +730,8 @@ function getFilteredSiniestros() {
       item.fechaCarga,
       fechaCargaDisplay,
       fechaCargaDash,
-      item.seguroTercero
+      item.seguroTercero,
+      item.lugar
     ];
 
     const joinedNorm = normalizeSearchText(searchableFields.join(' | '));
@@ -754,7 +762,7 @@ function renderClaimsList() {
     dom.claimsListContainer.innerHTML = `
       <div class="empty-state">
         <h3>Aún no hay siniestros registrados</h3>
-        <p>Subí una carpeta con formato <code>PATENTE, FECHA, APELLIDO</code> y su informe PDF a Google Drive, y presioná <strong>Sincronizar Drive</strong>.</p>
+        <p>Subí una carpeta con formato <code>PATENTE DD.MM.AA APELLIDO</code> y su informe PDF a Google Drive, y presioná <strong>Sincronizar Drive</strong>.</p>
       </div>
     `;
     return;
@@ -924,7 +932,7 @@ function populateDrawerFields(item, resetDocsPanel) {
   dom.btnSaveDenuncia.disabled = true;
 
   // Campos estrictamente de solo lectura extraídos del PDF
-  dom.roFechaSiniestro.textContent = formatDateDisplay(item.fechaSiniestro);
+  dom.roFechaSiniestro.textContent = formatDateDisplay(item.fechaSiniestro) + (item.hora ? ` ${item.hora}` : '');
   dom.roFechaCarga.textContent = formatDateTimeDisplay(item.fechaCarga);
   dom.roPatentePropia.textContent = item.patentePropia || 'Sin datos';
   dom.roPatenteTercero.textContent = item.patenteTercero || 'Sin datos';
@@ -932,6 +940,16 @@ function populateDrawerFields(item, resetDocsPanel) {
   dom.roTercero.textContent = item.tercero || 'Sin datos';
   dom.roSeguroTercero.textContent = item.seguroTercero || 'Sin datos';
   dom.roBreveRelato.textContent = item.breveRelato || 'Sin relato extraído del PDF.';
+
+  // Datos que solo trae la app de conductores
+  dom.roOrigen.textContent = item.fuente === 'APP'
+    ? 'Cargado por el conductor · Falta la denuncia'
+    : (item.fuente ? 'Conductor y denuncia · Solo lectura' : 'Extraído del PDF · Solo lectura');
+  dom.roLugarCell.classList.toggle('hidden', !item.lugar);
+  dom.roLugar.textContent = item.lugar || '';
+  dom.roTelefonoCell.classList.toggle('hidden', !item.telefonoTercero);
+  dom.roTelefono.textContent = item.telefonoTercero || '';
+  dom.roTelefono.href = 'tel:' + String(item.telefonoTercero || '').replace(/[^\d+]/g, '');
 
   if (isResuelto && item.fechaResolucion) {
     dom.roResolucionCell.classList.remove('hidden');
