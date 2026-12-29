@@ -1,7 +1,7 @@
 /**
  * ============================================================================
- * MENÚ LATERAL DESLIZABLE + NAVEGACIÓN ENTRE MÓDULOS
- * - Invisible por defecto. Aparece al acercar el cursor al borde izquierdo.
+ * MÓDULOS EN LA BARRA SUPERIOR + NAVEGACIÓN
+ * - En pantallas chicas (hasta 1000px) #sideHotzone abre y cierra el menú desplegable.
  * - Cada módulo es una <main class="app-view" id="view{Nombre}">.
  * - La vista activa se guarda en el hash (#panel, #conductores, #siniestros, #rto) para poder compartir el link.
  * Para agregar un módulo: sumar un <a class="side-nav-item" data-view="x"> y un
@@ -12,35 +12,32 @@
   'use strict';
 
   var VIEWS = {
-    panel: { id: 'viewPanel', title: 'Panel de flota' },
+    panel: { id: 'viewPanel', title: 'Panel de Flota' },
     conductores: { id: 'viewConductores', title: 'Conductores' },
     siniestros: { id: 'viewSiniestros', title: 'Siniestros' },
     rto: { id: 'viewRto', title: 'Control RTO' }
   };
   var DEFAULT_VIEW = 'panel';
-  var CLOSE_DELAY_MS = 260;
 
-  var nav, hotzone, closeTimer = null, currentView = null;
+  var nav, hotzone, currentView = null;
 
   document.addEventListener('DOMContentLoaded', function () {
     nav = document.getElementById('sideNav');
     hotzone = document.getElementById('sideHotzone');
     if (!nav || !hotzone) return;
 
-    hotzone.addEventListener('mouseenter', openNav);
-    hotzone.addEventListener('mouseleave', scheduleClose); // si el cursor solo pasó por el borde
-    hotzone.addEventListener('click', openNav); // pantallas táctiles
-    nav.addEventListener('mouseenter', cancelClose);
-    nav.addEventListener('mouseleave', scheduleClose);
+    hotzone.addEventListener('click', function () {
+      toggleNav(!nav.classList.contains('is-open'));
+    });
 
-    // Cerrar al tocar fuera (táctil) o con Esc
+    // Cerrar al tocar fuera o con Esc
     document.addEventListener('click', function (e) {
       if (!nav.classList.contains('is-open')) return;
       if (nav.contains(e.target) || hotzone.contains(e.target)) return;
-      closeNav();
+      toggleNav(false);
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && nav.classList.contains('is-open')) closeNav();
+      if (e.key === 'Escape' && nav.classList.contains('is-open')) toggleNav(false);
     });
 
     nav.addEventListener('click', function (e) {
@@ -48,7 +45,7 @@
       if (!item) return;
       e.preventDefault();
       setView(item.getAttribute('data-view'), true);
-      closeNav();
+      toggleNav(false);
     });
 
     window.addEventListener('hashchange', function () {
@@ -73,9 +70,16 @@
       if (el) el.hidden = key !== name;
     });
     Array.prototype.forEach.call(nav.querySelectorAll('.side-nav-item'), function (a) {
-      a.classList.toggle('is-active', a.getAttribute('data-view') === name);
+      var active = a.getAttribute('data-view') === name;
+      a.classList.toggle('is-active', active);
+      if (active) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
     });
     document.body.setAttribute('data-view', name);
+    // El fondo depende del módulo: foto solo en body.view-panel
+    Object.keys(VIEWS).forEach(function (key) {
+      document.body.classList.toggle('view-' + key, key === name);
+    });
 
     if (pushHash) {
       if (history && history.replaceState) {
@@ -90,28 +94,9 @@
     } catch (e) { /* noop */ }
   }
 
-  function openNav() {
-    cancelClose();
-    nav.classList.add('is-open');
-    nav.setAttribute('aria-hidden', 'false');
-  }
-
-  function closeNav() {
-    cancelClose();
-    nav.classList.remove('is-open');
-    nav.setAttribute('aria-hidden', 'true');
-  }
-
-  function scheduleClose() {
-    cancelClose();
-    closeTimer = setTimeout(closeNav, CLOSE_DELAY_MS);
-  }
-
-  function cancelClose() {
-    if (closeTimer) {
-      clearTimeout(closeTimer);
-      closeTimer = null;
-    }
+  function toggleNav(open) {
+    nav.classList.toggle('is-open', open);
+    hotzone.setAttribute('aria-expanded', String(open));
   }
 
   window.FleetNav = {

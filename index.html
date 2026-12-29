@@ -3,91 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flota Mercedes-Benz Atego: supervisión documental y mecánica</title>
+  <title>Flota · NINI S.A.</title>
   <meta name="description" content="Panel visual minimalista para la gestión documental y diagnóstico mecánico en tiempo real de flota Mercedes-Benz Atego conectado a Google Sheets." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="styles.css" />
+  <script src="intro.js"></script>
 </head>
 <body>
   <!-- ==================================================================== -->
-  <!-- MENÚ LATERAL DESLIZABLE (aparece al acercar el cursor al borde izq.) -->
-  <!-- ==================================================================== -->
-  <div id="sideHotzone" class="side-hotzone" aria-hidden="true"></div>
-  <nav id="sideNav" class="side-nav" aria-label="Módulos del sistema" aria-hidden="true">
-    <div class="side-nav-head">
-      <span class="side-nav-logo" aria-hidden="true">
-        <svg viewBox="0 0 28 28" width="18" height="18" fill="none">
-          <circle cx="14" cy="14" r="11.5" stroke="currentColor" stroke-width="1.8" />
-          <path d="M14 3.5V14M14 14L5.2 20M14 14L22.8 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-        </svg>
-      </span>
-      <div>
-        <div class="side-nav-title">Flota Atego</div>
-        <div class="side-nav-sub">Ricardo Nini S.A.</div>
-      </div>
-    </div>
-
-    <div class="side-nav-section">Módulos</div>
-    <a href="#panel" class="side-nav-item" data-view="panel">
-      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-        <rect x="3" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-        <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-        <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-        <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-      </svg>
-      <span>Panel de flota</span>
-    </a>
-    <a href="#conductores" class="side-nav-item" data-view="conductores">
-      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-        <circle cx="10" cy="6.6" r="3.2" stroke="currentColor" stroke-width="1.6" />
-        <path d="M3.6 17C4.3 13.6 6.9 11.8 10 11.8C13.1 11.8 15.7 13.6 16.4 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-      </svg>
-      <span>Conductores</span>
-    </a>
-    <a href="#siniestros" class="side-nav-item" data-view="siniestros">
-      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-        <path d="M10 2.8L17.6 16.2H2.4L10 2.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M10 8V11.4M10 13.8V13.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-      </svg>
-      <span>Siniestros</span>
-      <span class="side-nav-badge" id="sideNavSinBadge" hidden>0</span>
-    </a>
-    <a href="#rto" class="side-nav-item" data-view="rto">
-      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-        <rect x="3" y="4" width="14" height="13" rx="2.4" stroke="currentColor" stroke-width="1.6" />
-        <path d="M3 8H17M7 2.5V5.5M13 2.5V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        <path d="M7.2 12.4L9.1 14.2L12.9 10.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <span>Control RTO</span>
-      <span class="side-nav-badge" id="sideNavRtoBadge" hidden>0</span>
-    </a>
-
-    <div class="side-nav-foot">Más módulos próximamente</div>
-  </nav>
-
-  <!-- ==================================================================== -->
-  <!-- HEADER SUPERIOR MINIMALISTA ESTILO APPLE                             -->
+  <!-- BARRA SUPERIOR: marca, módulos, buscador y sincronización            -->
   <!-- ==================================================================== -->
   <header class="topbar" role="banner">
     <div class="topbar-inner">
       <div class="brand-block">
-        <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
-            <circle cx="14" cy="14" r="11.5" stroke="currentColor" stroke-width="1.8" />
-            <path d="M14 3.5V14M14 14L5.2 20M14 14L22.8 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-        </div>
+        <button type="button" id="introReplay" class="brand-logo-btn" title="Ver la intro de nuevo" aria-label="NINI S.A. Ver la intro de nuevo">
+          <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="1530 0 1690 608" aria-hidden="true"><g id="logoNini"><g class="logo-marca" fill="#C3C9D1"><rect x="3101.95" y="53.43" width="108" height="108" transform="translate(29.31 549.82) rotate(-10)"/><rect x="1535.62" y="224.03" width="108" height="108"/><rect x="1670.61" y="224.03" width="108" height="108"/><rect x="1535.62" y="359.12" width="108" height="108"/><rect x="1670.61" y="359.12" width="108" height="108"/><rect x="1805.7" y="359.12" width="108" height="108"/><rect x="1535.62" y="494.12" width="108" height="108"/><rect x="1670.61" y="494.12" width="108" height="108"/><rect x="1805.7" y="494.12" width="108" height="108"/><rect x="2381.37" y="12.13" width="107.99" height="107.99" transform="translate(1741.1986 2401.4087) rotate(-75.0007)"/><rect x="2277.11" y="32.14" width="29.6" height="29.6" transform="translate(-.46 36.67) rotate(-.92)"/><rect x="2180.58" y="40.63" width="29.6" height="29.6" transform="translate(29.24 416.81) rotate(-10.92)"/><rect x="2087.18" y="65.63" width="29.6" height="29.6" transform="translate(109.8 755.71) rotate(-20.92)"/><rect x="1999.47" y="106.53" width="29.6" height="29.6" transform="translate(223.8763 1052.1813) rotate(-30.9176)"/><rect x="1920.16" y="162.13" width="29.6" height="29.6" transform="translate(356.8185 1310.443) rotate(-40.9127)"/><rect x="1851.72" y="230.59" width="29.6" height="29.6" transform="translate(499.2199 1539.4509) rotate(-50.9134)"/></g><g class="logo-letras" fill="#F5F7FA"><polygon points="2561.87 266.53 2519.38 224.03 2453.78 224.03 2453.78 602.21 2561.87 602.21 2561.87 266.53"/><polygon points="3101.95 224.03 3101.95 602.21 3209.95 602.21 3209.95 266.53 3167.55 224.03 3101.95 224.03"/><path d="M2238.79,216.13c-90.5,0-109.1,50.2-109.1,50.2l-42.2-42.2h-65.8v378.08h108v-230.39c0-36.7,11.9-68.4,55.3-68.4s52.7,34.1,52.7,68.4v230.39h108v-229.69c.1-43.7.1-156.39-106.9-156.39"/><path d="M2886.96,216.13c-90.6,0-109.1,50.2-109.1,50.2l-42.2-42.2h-65.8v378.08h108v-230.39c0-36.7,11.9-68.4,55.3-68.4s52.7,34.1,52.7,68.4v230.39h108v-229.69c.1-43.7.1-156.39-106.9-156.39"/></g></g></svg>
+        </button>
         <div class="brand-titles">
-          <div class="brand-title-row">
-            <h1 id="appTitle">Flota Mercedes-Benz Atego</h1>
-            <span id="dataSourceBadge" class="source-pill is-demo">Modo Demo</span>
-          </div>
-          <p id="syncStatusText" class="brand-subtitle">Cargando unidades…</p>
+          <h1 id="appTitle">Flota</h1>
         </div>
       </div>
+
+      <!-- Módulos (en pantallas chicas se despliegan con el botón de menú) -->
+      <nav id="sideNav" class="side-nav" aria-label="Módulos del sistema">
+        <a href="#panel" class="side-nav-item" data-view="panel">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <rect x="3" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+            <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+            <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+            <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>Panel de Flota</span>
+        </a>
+        <a href="#conductores" class="side-nav-item" data-view="conductores">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <circle cx="10" cy="6.6" r="3.2" stroke="currentColor" stroke-width="1.6" />
+            <path d="M3.6 17C4.3 13.6 6.9 11.8 10 11.8C13.1 11.8 15.7 13.6 16.4 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <span>Conductores</span>
+        </a>
+        <a href="#siniestros" class="side-nav-item" data-view="siniestros">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <path d="M10 2.8L17.6 16.2H2.4L10 2.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M10 8V11.4M10 13.8V13.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <span>Siniestros</span>
+          <span class="side-nav-badge" id="sideNavSinBadge" hidden>0</span>
+        </a>
+        <a href="#rto" class="side-nav-item" data-view="rto">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="14" height="13" rx="2.4" stroke="currentColor" stroke-width="1.6" />
+            <path d="M3 8H17M7 2.5V5.5M13 2.5V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M7.2 12.4L9.1 14.2L12.9 10.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Control RTO</span>
+          <span class="side-nav-badge" id="sideNavRtoBadge" hidden>0</span>
+        </a>
+      </nav>
 
       <!-- Buscador instantáneo por Dominio / Patente / Modelo / Falla -->
       <div class="search-wrapper">
@@ -99,13 +74,16 @@
           type="search"
           id="searchInput"
           class="search-input"
-          placeholder="Buscar por patente, modelo, póliza o falla... (/)"
+          placeholder="Buscar camión (/)"
+          title="Buscar por patente, modelo, póliza o falla"
           autocomplete="off"
           spellcheck="false"
           aria-label="Buscar camión por dominio o palabra clave"
         />
         <button type="button" id="clearSearchBtn" class="search-clear" hidden aria-label="Limpiar búsqueda">✕</button>
       </div>
+
+      <span id="dataSourceBadge" class="source-pill is-demo">Modo Demo</span>
 
       <!-- Acciones de sincronización y conexión Google Sheets -->
       <div class="topbar-actions">
@@ -132,6 +110,16 @@
           </svg>
           <span>Google Sheet</span>
         </button>
+        <button type="button" id="introReplayBtn" class="btn btn-secondary" title="Ver la intro de nuevo" aria-label="Ver la intro de nuevo">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M7 4.6V15.4L15.6 10L7 4.6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button type="button" id="sideHotzone" class="side-hotzone" aria-label="Módulos" aria-controls="sideNav" aria-expanded="false">
+          <svg viewBox="0 0 18 18" width="18" height="18" fill="none" aria-hidden="true">
+            <path d="M3 5.5H15M3 12.5H15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+        </button>
       </div>
     </div>
   </header>
@@ -140,6 +128,8 @@
   <!-- CONTENEDOR PRINCIPAL                                                 -->
   <!-- ==================================================================== -->
   <main class="container app-view" id="viewPanel" role="main">
+    <p id="syncStatusText" class="brand-subtitle">Cargando unidades…</p>
+
     <!-- Banner de error o aviso de conexión (oculto por defecto) -->
     <div id="alertBanner" class="alert-banner" hidden></div>
 
@@ -338,19 +328,19 @@
 
       <!-- Cuerpo dividido en 2 columnas principales -->
       <div class="modal-two-columns">
-        <!-- COLUMNA IZQUIERDA: Boceto Técnico 3/4 en Blanco + Zonas Rotas en ROJO + Service + Explicación -->
+        <!-- COLUMNA IZQUIERDA: Atego 3/4 en grafito + zonas con falla en ROJO + Service + Explicación -->
         <section class="modal-col modal-col-left" aria-label="Diagnóstico Visual Mecánico">
           <div class="col-section-header">
             <div>
               <h3>Diagnóstico Visual Mecánico (44 Ítems)</h3>
-              <p class="col-subtitle">Boceto técnico Atego: se iluminan en <strong class="text-red">rojo</strong> los ítems con <strong>falla</strong> (<strong>OK</strong> = sano)</p>
+              <p class="col-subtitle">Vista 3/4 del Atego: se iluminan en <strong class="text-red">rojo</strong> los ítems con <strong>falla</strong> (<strong>OK</strong> = sano)</p>
             </div>
             <span id="modalMechStatusBadge" class="status-pill">Sano (OK)</span>
           </div>
 
           <div class="checklist-counters-strip" id="modalChecklistCountersStrip"></div>
 
-          <!-- Escenario del Boceto Interactivo 3/4 Mercedes-Benz Atego -->
+          <!-- Escenario interactivo 3/4 del Mercedes-Benz Atego -->
           <div class="atego-stage-card">
             <div id="modalAtego34Container" class="atego-svg-stage">
               <!-- SVG 3/4 insertado dinámicamente -->
@@ -563,14 +553,6 @@
       <header class="topbar">
         <div class="topbar-inner">
           <div class="brand">
-            <div class="brand-mark" aria-hidden="true">
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-              </svg>
-            </div>
             <div class="brand-text">
               <h1 class="brand-title">Siniestros</h1>
               <span id="syncStatusText" class="brand-subtitle">Conectando…</span>

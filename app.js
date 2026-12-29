@@ -332,7 +332,7 @@
       dom.dataSourceBadge.textContent = 'Modo Demo';
       dom.dataSourceBadge.className = 'source-pill is-demo';
     } else {
-      dom.dataSourceBadge.textContent = 'Google Sheets · En vivo';
+      dom.dataSourceBadge.textContent = 'En vivo';
       dom.dataSourceBadge.className = 'source-pill is-live';
     }
 
@@ -1370,7 +1370,7 @@
       dom.modalMechIssuesList.innerHTML =
         '<div class="mech-clean-card">' +
           '<span>✓</span>' +
-          '<span>Boceto sano (sin alertas en rojo): ningún ítem del checklist de 44 puntos registra <strong>FALLA</strong>.</span>' +
+          '<span>Unidad sana (sin zonas en rojo): ningún ítem del checklist de 44 puntos registra <strong>FALLA</strong>.</span>' +
         '</div>';
     } else {
       dom.modalMechIssuesList.innerHTML = zones.map(function (z) {
