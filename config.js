@@ -18,7 +18,7 @@ window.FLEET_CONFIG = {
   CHECKLIST_FORM_SPREADSHEET_ID: '1UGvMd_SLmtNkALii9HODxHhrRebNHZPzOh56QGGT7hY',
 
   // Título y metadatos del panel
-  APP_TITLE: 'Flota Mercedes-Benz Atego',
+  APP_TITLE: 'Flota',
   APP_SUBTITLE: 'Supervisión Documental y Checklist Mecánico (OK / FALLA)',
 
   // Parámetros por defecto (se sobreescriben dinámicamente con Resumen!F33, B104, F104 y H104 al sincronizar)

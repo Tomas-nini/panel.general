@@ -3,90 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Flota Mercedes-Benz Atego — Supervisión Documental y Mecánica</title>
+  <title>Flota · NINI S.A.</title>
   <meta name="description" content="Panel visual minimalista para la gestión documental y diagnóstico mecánico en tiempo real de flota Mercedes-Benz Atego conectado a Google Sheets." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>document.documentElement.classList.add('js');</script>
   <link rel="stylesheet" href="styles.css" />
+  <script src="intro.js"></script>
 </head>
 <body>
   <!-- ==================================================================== -->
-  <!-- MENÚ LATERAL DESLIZABLE (aparece al acercar el cursor al borde izq.) -->
-  <!-- ==================================================================== -->
-  <div id="sideHotzone" class="side-hotzone" aria-hidden="true"></div>
-  <nav id="sideNav" class="side-nav" aria-label="Módulos del sistema" aria-hidden="true">
-    <div class="side-nav-head">
-      <span class="side-nav-logo" aria-hidden="true">
-        <svg viewBox="0 0 28 28" width="18" height="18" fill="none">
-          <circle cx="14" cy="14" r="11.5" stroke="currentColor" stroke-width="1.8" />
-          <path d="M14 3.5V14M14 14L5.2 20M14 14L22.8 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-        </svg>
-      </span>
-      <div>
-        <div class="side-nav-title">Flota Atego</div>
-        <div class="side-nav-sub">Ricardo Nini S.A.</div>
-      </div>
-    </div>
-
-    <div class="side-nav-section">Módulos</div>
-    <a href="#panel" class="side-nav-item" data-view="panel">
-      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-        <rect x="3" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-        <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-        <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-        <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
-      </svg>
-      <span>Panel de flota</span>
-    </a>
-    <a href="#conductores" class="side-nav-item" data-view="conductores">
-      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-        <circle cx="10" cy="6.6" r="3.2" stroke="currentColor" stroke-width="1.6" />
-        <path d="M3.6 17C4.3 13.6 6.9 11.8 10 11.8C13.1 11.8 15.7 13.6 16.4 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-      </svg>
-      <span>Conductores</span>
-    </a>
-    <a href="#siniestros" class="side-nav-item" data-view="siniestros">
-      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-        <path d="M10 2.8L17.6 16.2H2.4L10 2.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-        <path d="M10 8V11.4M10 13.8V13.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
-      </svg>
-      <span>Siniestros</span>
-      <span class="side-nav-badge" id="sideNavSinBadge" hidden>0</span>
-    </a>
-    <a href="#rto" class="side-nav-item" data-view="rto">
-      <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
-        <rect x="3" y="4" width="14" height="13" rx="2.4" stroke="currentColor" stroke-width="1.6" />
-        <path d="M3 8H17M7 2.5V5.5M13 2.5V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
-        <path d="M7.2 12.4L9.1 14.2L12.9 10.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <span>Control RTO</span>
-      <span class="side-nav-badge" id="sideNavRtoBadge" hidden>0</span>
-    </a>
-
-    <div class="side-nav-foot">Más módulos próximamente</div>
-  </nav>
-
-  <!-- ==================================================================== -->
-  <!-- HEADER SUPERIOR MINIMALISTA ESTILO APPLE                             -->
+  <!-- BARRA SUPERIOR: marca, módulos, buscador y sincronización            -->
   <!-- ==================================================================== -->
   <header class="topbar" role="banner">
     <div class="topbar-inner">
       <div class="brand-block">
-        <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
-            <circle cx="14" cy="14" r="11.5" stroke="currentColor" stroke-width="1.8" />
-            <path d="M14 3.5V14M14 14L5.2 20M14 14L22.8 20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-          </svg>
-        </div>
+        <button type="button" id="introReplay" class="brand-logo-btn" title="Ver la intro de nuevo" aria-label="NINI S.A. Ver la intro de nuevo">
+          <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="1530 0 1690 608" aria-hidden="true"><g id="logoNini"><g class="logo-marca" fill="#C3C9D1"><rect x="3101.95" y="53.43" width="108" height="108" transform="translate(29.31 549.82) rotate(-10)"/><rect x="1535.62" y="224.03" width="108" height="108"/><rect x="1670.61" y="224.03" width="108" height="108"/><rect x="1535.62" y="359.12" width="108" height="108"/><rect x="1670.61" y="359.12" width="108" height="108"/><rect x="1805.7" y="359.12" width="108" height="108"/><rect x="1535.62" y="494.12" width="108" height="108"/><rect x="1670.61" y="494.12" width="108" height="108"/><rect x="1805.7" y="494.12" width="108" height="108"/><rect x="2381.37" y="12.13" width="107.99" height="107.99" transform="translate(1741.1986 2401.4087) rotate(-75.0007)"/><rect x="2277.11" y="32.14" width="29.6" height="29.6" transform="translate(-.46 36.67) rotate(-.92)"/><rect x="2180.58" y="40.63" width="29.6" height="29.6" transform="translate(29.24 416.81) rotate(-10.92)"/><rect x="2087.18" y="65.63" width="29.6" height="29.6" transform="translate(109.8 755.71) rotate(-20.92)"/><rect x="1999.47" y="106.53" width="29.6" height="29.6" transform="translate(223.8763 1052.1813) rotate(-30.9176)"/><rect x="1920.16" y="162.13" width="29.6" height="29.6" transform="translate(356.8185 1310.443) rotate(-40.9127)"/><rect x="1851.72" y="230.59" width="29.6" height="29.6" transform="translate(499.2199 1539.4509) rotate(-50.9134)"/></g><g class="logo-letras" fill="#F5F7FA"><polygon points="2561.87 266.53 2519.38 224.03 2453.78 224.03 2453.78 602.21 2561.87 602.21 2561.87 266.53"/><polygon points="3101.95 224.03 3101.95 602.21 3209.95 602.21 3209.95 266.53 3167.55 224.03 3101.95 224.03"/><path d="M2238.79,216.13c-90.5,0-109.1,50.2-109.1,50.2l-42.2-42.2h-65.8v378.08h108v-230.39c0-36.7,11.9-68.4,55.3-68.4s52.7,34.1,52.7,68.4v230.39h108v-229.69c.1-43.7.1-156.39-106.9-156.39"/><path d="M2886.96,216.13c-90.6,0-109.1,50.2-109.1,50.2l-42.2-42.2h-65.8v378.08h108v-230.39c0-36.7,11.9-68.4,55.3-68.4s52.7,34.1,52.7,68.4v230.39h108v-229.69c.1-43.7.1-156.39-106.9-156.39"/></g></g></svg>
+        </button>
         <div class="brand-titles">
-          <div class="brand-title-row">
-            <h1 id="appTitle">Flota Mercedes-Benz Atego</h1>
-            <span id="dataSourceBadge" class="source-pill is-demo">Modo Demo</span>
-          </div>
-          <p id="syncStatusText" class="brand-subtitle">Cargando unidades...</p>
+          <h1 id="appTitle">Flota</h1>
         </div>
       </div>
+
+      <!-- Módulos (en pantallas chicas se despliegan con el botón de menú) -->
+      <nav id="sideNav" class="side-nav" aria-label="Módulos del sistema">
+        <a href="#panel" class="side-nav-item" data-view="panel">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <rect x="3" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+            <rect x="11.5" y="3" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+            <rect x="3" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+            <rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1.6" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+          <span>Panel de Flota</span>
+        </a>
+        <a href="#conductores" class="side-nav-item" data-view="conductores">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <circle cx="10" cy="6.6" r="3.2" stroke="currentColor" stroke-width="1.6" />
+            <path d="M3.6 17C4.3 13.6 6.9 11.8 10 11.8C13.1 11.8 15.7 13.6 16.4 17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+          </svg>
+          <span>Conductores</span>
+        </a>
+        <a href="#siniestros" class="side-nav-item" data-view="siniestros">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <path d="M10 2.8L17.6 16.2H2.4L10 2.8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            <path d="M10 8V11.4M10 13.8V13.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
+          <span>Siniestros</span>
+          <span class="side-nav-badge" id="sideNavSinBadge" hidden>0</span>
+        </a>
+        <a href="#rto" class="side-nav-item" data-view="rto">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="14" height="13" rx="2.4" stroke="currentColor" stroke-width="1.6" />
+            <path d="M3 8H17M7 2.5V5.5M13 2.5V5.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M7.2 12.4L9.1 14.2L12.9 10.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span>Control RTO</span>
+          <span class="side-nav-badge" id="sideNavRtoBadge" hidden>0</span>
+        </a>
+      </nav>
 
       <!-- Buscador instantáneo por Dominio / Patente / Modelo / Falla -->
       <div class="search-wrapper">
@@ -98,13 +74,16 @@
           type="search"
           id="searchInput"
           class="search-input"
-          placeholder="Buscar por patente, modelo, póliza o falla... (/)"
+          placeholder="Buscar camión (/)"
+          title="Buscar por patente, modelo, póliza o falla"
           autocomplete="off"
           spellcheck="false"
           aria-label="Buscar camión por dominio o palabra clave"
         />
         <button type="button" id="clearSearchBtn" class="search-clear" hidden aria-label="Limpiar búsqueda">✕</button>
       </div>
+
+      <span id="dataSourceBadge" class="source-pill is-demo">Modo Demo</span>
 
       <!-- Acciones de sincronización y conexión Google Sheets -->
       <div class="topbar-actions">
@@ -124,12 +103,22 @@
           <span>Actualizar</span>
         </button>
 
-        <button type="button" id="openSettingsBtn" class="btn btn-primary" title="Configurar conexión con Google Sheets">
+        <button type="button" id="openSettingsBtn" class="btn btn-secondary" title="Configurar conexión con Google Sheets">
           <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
             <path d="M3.5 5.5C3.5 4.39543 4.39543 3.5 5.5 3.5H14.5C15.6046 3.5 16.5 4.39543 16.5 5.5V14.5C16.5 15.6046 15.6046 16.5 14.5 16.5H5.5C4.39543 16.5 3.5 15.6046 3.5 14.5V5.5Z" stroke="currentColor" stroke-width="1.6" />
             <path d="M3.5 8H16.5M8.5 8V16.5" stroke="currentColor" stroke-width="1.6" />
           </svg>
           <span>Google Sheet</span>
+        </button>
+        <button type="button" id="introReplayBtn" class="btn btn-secondary" title="Ver la intro de nuevo" aria-label="Ver la intro de nuevo">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+            <path d="M7 4.6V15.4L15.6 10L7 4.6Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+          </svg>
+        </button>
+        <button type="button" id="sideHotzone" class="side-hotzone" aria-label="Módulos" aria-controls="sideNav" aria-expanded="false">
+          <svg viewBox="0 0 18 18" width="18" height="18" fill="none" aria-hidden="true">
+            <path d="M3 5.5H15M3 12.5H15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+          </svg>
         </button>
       </div>
     </div>
@@ -139,15 +128,16 @@
   <!-- CONTENEDOR PRINCIPAL                                                 -->
   <!-- ==================================================================== -->
   <main class="container app-view" id="viewPanel" role="main">
+    <p id="syncStatusText" class="brand-subtitle">Cargando unidades…</p>
+
     <!-- Banner de error o aviso de conexión (oculto por defecto) -->
     <div id="alertBanner" class="alert-banner" hidden></div>
 
-    <!-- 1. KPIs SUPERIORES MINIMALISTAS (Interactivos como filtro rápido) -->
+    <!-- 1. KPIs SUPERIORES (interactivos como filtro rápido) -->
     <section class="kpi-grid" aria-label="Indicadores clave de la flota">
       <button type="button" class="kpi-card is-active" data-kpi-filter="all">
         <div class="kpi-top">
           <span class="kpi-label">Total Flota</span>
-          <span class="kpi-dot dot-neutral"></span>
         </div>
         <div class="kpi-value" id="kpiTotal">0</div>
         <div class="kpi-meta" id="kpiTotalMeta">La Plata · Moreno</div>
@@ -156,7 +146,6 @@
       <button type="button" class="kpi-card kpi-danger" data-kpi-filter="doc:VENCIDO">
         <div class="kpi-top">
           <span class="kpi-label">Doc. Vencida</span>
-          <span class="kpi-dot dot-red"></span>
         </div>
         <div class="kpi-value text-red" id="kpiDocVencida">0</div>
         <div class="kpi-meta" id="kpiDocVencidaMeta">Requieren renovación inmediata</div>
@@ -165,7 +154,6 @@
       <button type="button" class="kpi-card kpi-warning" data-kpi-filter="doc:PROXIMO">
         <div class="kpi-top">
           <span class="kpi-label">Próximos a Vencer</span>
-          <span class="kpi-dot dot-amber"></span>
         </div>
         <div class="kpi-value text-amber" id="kpiDocProxima">0</div>
         <div class="kpi-meta" id="kpiDocProximaMeta">Ventana de alerta: 30 días</div>
@@ -174,7 +162,6 @@
       <button type="button" class="kpi-card kpi-success" data-kpi-filter="doc:AL_DIA">
         <div class="kpi-top">
           <span class="kpi-label">Documentación Al Día</span>
-          <span class="kpi-dot dot-green"></span>
         </div>
         <div class="kpi-value text-green" id="kpiDocAlDia">0</div>
         <div class="kpi-meta" id="kpiDocAlDiaMeta">100% vigentes</div>
@@ -183,14 +170,13 @@
       <button type="button" class="kpi-card kpi-mech" data-kpi-filter="mec:ALERTA">
         <div class="kpi-top">
           <span class="kpi-label">Alertas Mecánicas / Service</span>
-          <span class="kpi-dot dot-mech"></span>
         </div>
         <div class="kpi-value text-mech" id="kpiMecAlertas">0</div>
         <div class="kpi-meta" id="kpiMecAlertasMeta">Fallas o service 15.000 km</div>
       </button>
     </section>
 
-    <!-- 2. BARRA DE CONTROLES Y FILTROS SEGMENTADOS ESTILO APPLE -->
+    <!-- 2. BARRA DE CONTROLES Y FILTROS SEGMENTADOS -->
     <section class="controls-card" aria-label="Filtros de supervisión">
       <div class="controls-row">
         <!-- Segmented Control por Base -->
@@ -237,8 +223,8 @@
             <select id="mecFilterSelect" class="apple-select">
               <option value="ALL">Todos los niveles</option>
               <option value="ALERTA">● Con alguna FALLA</option>
-              <option value="ROJO">● Crítico / Fallas en ROJO</option>
-              <option value="AMBAR">● Falla leve (1–2 ítems)</option>
+              <option value="ROJO">● Crítico / Fallas en rojo</option>
+              <option value="AMBAR">● Falla leve (1 o 2 ítems)</option>
               <option value="OPTIMO">○ Sano · Todo OK (Boceto blanco)</option>
             </select>
           </div>
@@ -308,7 +294,7 @@
               <h2 id="modalVehiculoTitle">Mercedes-Benz Atego</h2>
               <span id="modalModeloBadge" class="pill-neutral">2023</span>
               <span id="modalGrupoBadge" class="pill-blanco" hidden>Fletes BLANCO</span>
-              <span id="modalFueraServicioBadge" class="pill-fs" hidden>FUERA DE SERVICIO</span>
+              <span id="modalFueraServicioBadge" class="pill-fs" hidden>Fuera de servicio</span>
             </div>
             <p id="modalSubSpecs" class="modal-subspecs">Furgón Térmico · Transporte Sust. Alimenticias</p>
           </div>
@@ -327,8 +313,8 @@
           </div>
 
           <div class="modal-nav-arrows">
-            <button type="button" id="prevTruckBtn" class="icon-btn" title="Unidad anterior (←)" aria-label="Unidad anterior">‹</button>
-            <button type="button" id="nextTruckBtn" class="icon-btn" title="Unidad siguiente (→)" aria-label="Unidad siguiente">›</button>
+            <button type="button" id="prevTruckBtn" class="icon-btn" title="Unidad anterior (←)" aria-label="Unidad anterior"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8L10 12.5" /></svg></button>
+            <button type="button" id="nextTruckBtn" class="icon-btn" title="Unidad siguiente (→)" aria-label="Unidad siguiente"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5" /></svg></button>
           </div>
 
           <button type="button" id="closeTruckModalBtn" class="icon-btn icon-btn-close" title="Cerrar (Esc)" aria-label="Cerrar detalle">✕</button>
@@ -342,19 +328,19 @@
 
       <!-- Cuerpo dividido en 2 columnas principales -->
       <div class="modal-two-columns">
-        <!-- COLUMNA IZQUIERDA: Boceto Técnico 3/4 en Blanco + Zonas Rotas en ROJO + Service + Explicación -->
+        <!-- COLUMNA IZQUIERDA: Atego 3/4 en grafito + zonas con falla en ROJO + Service + Explicación -->
         <section class="modal-col modal-col-left" aria-label="Diagnóstico Visual Mecánico">
           <div class="col-section-header">
             <div>
               <h3>Diagnóstico Visual Mecánico (44 Ítems)</h3>
-              <p class="col-subtitle">Boceto técnico Atego: se iluminan en <strong class="text-red">ROJO</strong> los ítems con <strong>FALLA</strong> (<strong>OK</strong> = sano)</p>
+              <p class="col-subtitle">Vista 3/4 del Atego: se iluminan en <strong class="text-red">rojo</strong> los ítems con <strong>falla</strong> (<strong>OK</strong> = sano)</p>
             </div>
             <span id="modalMechStatusBadge" class="status-pill">Sano (OK)</span>
           </div>
 
           <div class="checklist-counters-strip" id="modalChecklistCountersStrip"></div>
 
-          <!-- Escenario del Boceto Interactivo 3/4 Mercedes-Benz Atego -->
+          <!-- Escenario interactivo 3/4 del Mercedes-Benz Atego -->
           <div class="atego-stage-card">
             <div id="modalAtego34Container" class="atego-svg-stage">
               <!-- SVG 3/4 insertado dinámicamente -->
@@ -443,7 +429,7 @@
         <div id="settingsTestFeedback" class="settings-feedback" hidden></div>
 
         <div class="steps-guide">
-          <h4>Pasos rápidos para publicar el conector en tu Google Sheet</h4>
+          <h3>Pasos rápidos para publicar el conector en tu Google Sheet</h3>
           <ol>
             <li>En tu Google Sheet maestro (con las hojas <strong>Fichas Pólizas</strong>, <strong>Estado de Flota</strong> y <strong>Resumen</strong>), abrí <strong>Extensiones → Apps Script</strong>.</li>
             <li>Copiá el contenido de <code>apps-script/Code.gs</code> de este repositorio y guardá.</li>
@@ -495,27 +481,27 @@
 
     <section class="kpi-grid" id="cdKpis" aria-label="Indicadores de conductores">
       <button type="button" class="kpi-card is-active" data-cd-kpi="ALL">
-        <div class="kpi-top"><span class="kpi-label">Personas</span><span class="kpi-dot dot-neutral"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Personas</span></div>
         <div class="kpi-value" id="cdKpiTotal">0</div>
-        <div class="kpi-meta" id="cdKpiTotalMeta">—</div>
+        <div class="kpi-meta" id="cdKpiTotalMeta">Conductores y acompañantes</div>
       </button>
       <button type="button" class="kpi-card" data-cd-kpi="VENCIDO">
-        <div class="kpi-top"><span class="kpi-label">Doc. vencida</span><span class="kpi-dot dot-red"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Doc. vencida</span></div>
         <div class="kpi-value text-red" id="cdKpiVencido">0</div>
         <div class="kpi-meta">Registro o CMA vencido / no apto</div>
       </button>
       <button type="button" class="kpi-card" data-cd-kpi="PROXIMO">
-        <div class="kpi-top"><span class="kpi-label">Próxima a vencer</span><span class="kpi-dot dot-amber"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Próxima a vencer</span></div>
         <div class="kpi-value text-amber" id="cdKpiProximo">0</div>
         <div class="kpi-meta">Dentro del plazo de alerta</div>
       </button>
       <button type="button" class="kpi-card" data-cd-kpi="AL_DIA">
-        <div class="kpi-top"><span class="kpi-label">Al día</span><span class="kpi-dot dot-green"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Al día</span></div>
         <div class="kpi-value text-green" id="cdKpiAlDia">0</div>
         <div class="kpi-meta">Registro y CMA vigentes</div>
       </button>
       <button type="button" class="kpi-card" data-cd-kpi="SIN_DATOS">
-        <div class="kpi-top"><span class="kpi-label">Sin datos</span><span class="kpi-dot dot-neutral"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Sin datos</span></div>
         <div class="kpi-value" id="cdKpiSinDatos">0</div>
         <div class="kpi-meta">Sin vencimientos cargados</div>
       </button>
@@ -553,7 +539,7 @@
           <tbody id="cdTableBody"></tbody>
         </table>
       </div>
-      <div class="rto-table-foot" id="cdFootLabel">—</div>
+      <div class="rto-table-foot" id="cdFootLabel">Cargando…</div>
     </section>
   </main>
 
@@ -567,17 +553,9 @@
       <header class="topbar">
         <div class="topbar-inner">
           <div class="brand">
-            <div class="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-              </svg>
-            </div>
             <div class="brand-text">
               <h1 class="brand-title">Siniestros</h1>
-              <span id="syncStatusText" class="brand-subtitle">Conectando...</span>
+              <span id="syncStatusText" class="brand-subtitle">Conectando…</span>
             </div>
             <button id="demoBadgeBtn" type="button" class="demo-pill hidden" title="Configurar URL real de Google Apps Script">
               Modo ejemplo · Conectar API
@@ -586,14 +564,14 @@
 
           <div class="topbar-actions">
             <button id="btnOpenSettings" type="button" class="btn btn-ghost btn-icon-only" title="Conexión con Apps Script" aria-label="Configurar conexión">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3"></circle>
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
               </svg>
             </button>
 
             <button id="btnRefreshList" type="button" class="btn btn-secondary" title="Actualizar datos desde Google Sheets">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="23 4 23 10 17 10"></polyline>
                 <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
               </svg>
@@ -601,7 +579,7 @@
             </button>
 
             <button id="btnSyncDrive" type="button" class="btn btn-primary">
-              <svg class="icon-sync" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg aria-hidden="true" class="icon-sync" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21.5 2v6h-6"></path>
                 <path d="M2.5 22v-6h6"></path>
                 <path d="M2.5 11.5a10 10 0 0 1 18.4-4.3L21.5 8"></path>
@@ -618,8 +596,7 @@
         <section id="setupBanner" class="setup-card hidden" aria-live="polite">
           <div class="setup-card-content">
             <div class="setup-card-header">
-              <span class="setup-badge">Configuración inicial</span>
-              <h2>Conectá tu backend de Google Apps Script</h2>
+              <h2>Configuración inicial: conectá tu backend de Google Apps Script</h2>
               <p>Pegá la URL de implementación de tu Web App (terminada en <code>/exec</code>) para sincronizar tus carpetas de Google Drive y la pestaña <code>Siniestros</code> del Maestro.</p>
             </div>
             <form id="quickSetupForm" class="setup-inline-form">
@@ -630,15 +607,15 @@
                 placeholder="https://script.google.com/macros/s/.../exec"
                 required
               />
-              <button type="submit" class="btn btn-primary">Conectar</button>
-              <button id="btnLoadDemo" type="button" class="btn btn-secondary">Probar con datos de ejemplo</button>
+              <button type="submit" class="btn btn-secondary">Conectar</button>
+              <button id="btnLoadDemo" type="button" class="btn btn-ghost">Probar con datos de ejemplo</button>
             </form>
           </div>
         </section>
 
         <!-- Aviso si falta configurar ROOT_FOLDER_ID en Code.gs -->
         <section id="folderWarningBanner" class="warning-banner hidden">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="10"></circle>
             <line x1="12" y1="8" x2="12" y2="12"></line>
             <line x1="12" y1="16" x2="12.01" y2="16"></line>
@@ -666,7 +643,7 @@
                 <span id="kpiResueltosPeriodoTag" class="metric-period-caption">mes actual</span>
               </div>
               <div class="metric-footer">
-                <span id="kpiDesgloseResueltos" class="metric-subtext">Sem: — · Mes: — · Año: —</span>
+                <span id="kpiDesgloseResueltos" class="metric-subtext">Semana —, mes —, año —</span>
                 <span id="kpiActivosPendientes" class="status-chip status-chip-amber">— pendientes</span>
               </div>
               <div class="weekly-resolved-wrap">
@@ -747,12 +724,12 @@
               id="searchInput"
               type="search"
               class="search-input"
-              placeholder="Buscar por patente (propia o tercero), apellido (conductor o tercero) o fecha..."
+              placeholder="Buscar por patente (propia o tercero), apellido (conductor o tercero) o fecha…"
               autocomplete="off"
               spellcheck="false"
             />
             <button id="btnClearSearch" type="button" class="search-clear hidden" aria-label="Limpiar búsqueda">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
@@ -814,7 +791,7 @@
             <span id="drawerCaseId" class="drawer-id-caption">—</span>
           </div>
           <button id="btnCloseDrawer" type="button" class="btn-close" aria-label="Cerrar detalle">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
               <line x1="18" y1="6" x2="6" y2="18"></line>
               <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
@@ -858,7 +835,7 @@
             <div class="section-heading-row">
               <h3 class="section-heading">Información del informe</h3>
               <span class="readonly-tag" title="Los datos extraídos del PDF no son editables para preservar la integridad del informe legal">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
@@ -927,7 +904,7 @@
               <h3 class="section-heading">Documentación del caso</h3>
               <a id="drawerDriveFolderLink" href="#" target="_blank" rel="noopener noreferrer" class="external-link hidden">
                 <span>Abrir carpeta en Drive</span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M7 17L17 7"></path>
                   <polyline points="7 7 17 7 17 17"></polyline>
                 </svg>
@@ -937,7 +914,7 @@
             <!-- Estado inicial: botón bajo demanda -->
             <div id="docsOnDemandTriggerBox" class="docs-trigger-box">
               <button id="btnLoadCaseDocs" type="button" class="btn btn-secondary btn-full">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
                 </svg>
                 <span>Ver documentación del caso</span>
@@ -969,7 +946,7 @@
           <div class="modal-header">
             <h2 id="settingsModalTitle" class="modal-title">Conexión con Google Apps Script</h2>
             <button id="btnCloseSettings" type="button" class="btn-close" aria-label="Cerrar configuración">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
@@ -1019,7 +996,7 @@
             <a id="lightboxDownloadBtn" href="#" download class="btn btn-secondary btn-sm">Descargar</a>
             <a id="lightboxOpenDriveBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Abrir en Drive</a>
             <button id="btnCloseLightbox" type="button" class="btn-close btn-close-light" aria-label="Cerrar visor">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                 <line x1="18" y1="6" x2="6" y2="18"></line>
                 <line x1="6" y1="6" x2="18" y2="18"></line>
               </svg>
@@ -1028,12 +1005,12 @@
         </div>
 
         <div class="lightbox-stage">
-          <button id="btnLightboxPrev" type="button" class="lightbox-nav lightbox-prev" aria-label="Imagen anterior">‹</button>
+          <button id="btnLightboxPrev" type="button" class="lightbox-nav lightbox-prev" aria-label="Imagen anterior"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5L5.5 8L10 12.5" /></svg></button>
           <div class="lightbox-img-wrap">
             <div id="lightboxSpinner" class="spinner-ring hidden"></div>
-            <img id="lightboxImage" src="" alt="Documentación del siniestro" />
+            <img id="lightboxImage" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="Documentación del siniestro" />
           </div>
-          <button id="btnLightboxNext" type="button" class="lightbox-nav lightbox-next" aria-label="Imagen siguiente">›</button>
+          <button id="btnLightboxNext" type="button" class="lightbox-nav lightbox-next" aria-label="Imagen siguiente"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5" /></svg></button>
         </div>
       </div>
 
@@ -1057,32 +1034,32 @@
 
     <section class="kpi-grid kpi-grid-6" id="rtoKpis" aria-label="Indicadores de RTO">
       <button type="button" class="kpi-card is-active" data-rto-kpi="ALL">
-        <div class="kpi-top"><span class="kpi-label">Camiones</span><span class="kpi-dot dot-neutral"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Camiones</span></div>
         <div class="kpi-value" id="rtoKpiTotal">0</div>
         <div class="kpi-meta" id="rtoKpiTotalMeta">—</div>
       </button>
       <button type="button" class="kpi-card" data-rto-kpi="VENCIDO">
-        <div class="kpi-top"><span class="kpi-label">Vencidas</span><span class="kpi-dot dot-red"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Vencidas</span></div>
         <div class="kpi-value text-red" id="rtoKpiVencido">0</div>
         <div class="kpi-meta">No pueden circular</div>
       </button>
       <button type="button" class="kpi-card" data-rto-kpi="CRITICO">
-        <div class="kpi-top"><span class="kpi-label">Críticas ≤ 15 días</span><span class="kpi-dot dot-mech"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Críticas ≤ 15 días</span></div>
         <div class="kpi-value text-mech" id="rtoKpiCritico">0</div>
         <div class="kpi-meta">Turno urgente</div>
       </button>
       <button type="button" class="kpi-card" data-rto-kpi="PROXIMO">
-        <div class="kpi-top"><span class="kpi-label">Próximas ≤ 30 días</span><span class="kpi-dot dot-amber"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Próximas ≤ 30 días</span></div>
         <div class="kpi-value text-amber" id="rtoKpiProximo">0</div>
         <div class="kpi-meta">Planificar turno</div>
       </button>
       <button type="button" class="kpi-card" data-rto-kpi="FALLAS">
-        <div class="kpi-top"><span class="kpi-label">Con fallas mecánicas</span><span class="kpi-dot dot-red"></span></div>
+        <div class="kpi-top"><span class="kpi-label">Con fallas mecánicas</span></div>
         <div class="kpi-value" id="rtoKpiFallas">0</div>
         <div class="kpi-meta">Checklist o relevamiento</div>
       </button>
       <button type="button" class="kpi-card" data-rto-kpi="GESTION">
-        <div class="kpi-top"><span class="kpi-label">En gestión</span><span class="kpi-dot dot-blue"></span></div>
+        <div class="kpi-top"><span class="kpi-label">En gestión</span></div>
         <div class="kpi-value text-blue" id="rtoKpiGestion">0</div>
         <div class="kpi-meta">En taller o enviados a RTO</div>
       </button>
@@ -1135,7 +1112,7 @@
           <tbody id="rtoTableBody"></tbody>
         </table>
       </div>
-      <div class="rto-table-foot" id="rtoFootLabel">—</div>
+      <div class="rto-table-foot" id="rtoFootLabel">Cargando…</div>
     </section>
   </main>
 
@@ -1187,7 +1164,7 @@
       <div class="settings-body rto-modal-body">
         <section class="rto-block">
           <div class="rto-block-head">
-            <h4>Vencimiento</h4>
+            <h3>Vencimiento</h3>
             <span class="rto-status-chip" id="rtoModalStatus">—</span>
           </div>
           <div class="rto-due-line">
@@ -1208,7 +1185,7 @@
         </section>
 
         <section class="rto-block">
-          <div class="rto-block-head"><h4>Seguimiento</h4><span class="rto-updated" id="rtoModalUpdated"></span></div>
+          <div class="rto-block-head"><h3>Seguimiento</h3><span class="rto-updated" id="rtoModalUpdated"></span></div>
 
           <div class="rto-field-row">
             <span class="rto-field-label">Mensaje enviado</span>
@@ -1257,7 +1234,7 @@
 
         <div class="settings-actions">
           <button type="button" id="rtoOpenTruckBtn" class="btn btn-ghost">Ver ficha del camión</button>
-          <button type="button" id="rtoSaveTrackingBtn" class="btn btn-primary">Guardar seguimiento</button>
+          <button type="button" id="rtoSaveTrackingBtn" class="btn btn-secondary">Guardar seguimiento</button>
         </div>
       </div>
     </div>

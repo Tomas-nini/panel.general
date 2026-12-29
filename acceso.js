@@ -50,8 +50,12 @@
         pedidoEnCurso = null;
         resolve();
       });
-      document.body.appendChild(dialogo);
-      dialogo.showModal();
+      function mostrar() {
+        document.body.appendChild(dialogo);
+        dialogo.showModal();
+      }
+      if (window.FleetIntro) window.FleetIntro.despues(mostrar);
+      else mostrar();
     });
     return pedidoEnCurso;
   }

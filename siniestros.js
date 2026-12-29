@@ -573,7 +573,7 @@ function renderMetrics() {
   dom.kpiResueltosPeriodo.textContent = String(selected.value);
   dom.kpiResueltosPeriodoTag.textContent = selected.label;
   dom.kpiDesgloseResueltos.textContent =
-    `Sem: ${m.resueltos.semanaActual} · Mes: ${m.resueltos.mesActual} · Año: ${m.resueltos.anioActual}`;
+    `Semana ${m.resueltos.semanaActual}, mes ${m.resueltos.mesActual}, año ${m.resueltos.anioActual}`;
   renderWeeklyResolved();
   dom.kpiActivosPendientes.textContent =
     m.pendientes === 1 ? '1 pendiente' : `${m.pendientes} pendientes`;
@@ -1017,13 +1017,12 @@ async function handleSaveNroDenuncia() {
   const oldVal = current.nroDenuncia || '';
   if (newVal === oldVal) return;
 
-  dom.btnSaveDenuncia.disabled = true;
-  dom.btnSaveDenuncia.textContent = 'Guardando...';
+  setSaveState('loading');
 
   if (state.isDemoMode) {
     current.nroDenuncia = newVal;
-    dom.btnSaveDenuncia.textContent = 'Guardar';
     renderAll();
+    setSaveState('saved');
     showToast(newVal ? 'Número de denuncia guardado' : 'Número de denuncia eliminado');
     return;
   }
@@ -1036,13 +1035,25 @@ async function handleSaveNroDenuncia() {
     });
     state.siniestros = Array.isArray(data.siniestros) ? data.siniestros : state.siniestros;
     renderAll();
+    setSaveState('saved');
     showToast(newVal ? 'Número de denuncia guardado' : 'Número de denuncia actualizado');
   } catch (err) {
+    setSaveState('');
     dom.btnSaveDenuncia.disabled = false;
     showToast(err.message || 'No se pudo guardar el número de denuncia', true);
-  } finally {
-    dom.btnSaveDenuncia.textContent = 'Guardar';
   }
+}
+
+// Estado de guardado dentro del botón: 'loading' | 'saved' | ''
+let saveStateTimer = null;
+function setSaveState(mode) {
+  const btn = dom.btnSaveDenuncia;
+  clearTimeout(saveStateTimer);
+  btn.classList.toggle('is-loading', mode === 'loading');
+  btn.classList.toggle('is-saved', mode === 'saved');
+  btn.textContent = mode === 'loading' ? 'Guardando…' : mode === 'saved' ? 'Guardado ✓' : 'Guardar';
+  if (mode) btn.disabled = true;
+  if (mode === 'saved') saveStateTimer = setTimeout(() => setSaveState(''), 1200);
 }
 
 /**
@@ -1691,25 +1702,25 @@ function triggerDataUrlDownload(url, fileName) {
 function createPlaceholderSvgDataUrl(label) {
   const safe = escapeHtml(label || 'Imagen');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
-    <rect width="480" height="360" fill="#F5F5F7"/>
-    <text x="240" y="180" text-anchor="middle" font-family="Inter, sans-serif" font-size="15" fill="#86868B">${safe}</text>
+    <rect width="480" height="360" fill="#ECEEF0"/>
+    <text x="240" y="180" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="15" fill="#5D6570">${safe}</text>
   </svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
 function createDemoPhotoSvg(title, plate, variantIndex) {
   const palettes = [
-    ['#F5F5F7', '#E5E5EA', '#1D1D1F'],
-    ['#F2F4F8', '#DCE3EE', '#1D1D1F'],
-    ['#F6F5F2', '#E6E2D8', '#1D1D1F']
+    ['#F4F5F6', '#DCDFE3', '#15191E'],
+    ['#E8EEF6', '#B9BFC6', '#15191E'],
+    ['#ECEEF0', '#DCDFE3', '#15191E']
   ];
   const [bg, stroke, ink] = palettes[variantIndex % palettes.length];
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
     <rect width="800" height="600" fill="${bg}"/>
-    <rect x="48" y="48" width="704" height="504" rx="20" fill="#FFFFFF" stroke="${stroke}" stroke-width="2"/>
-    <text x="400" y="270" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="24" font-weight="600" fill="${ink}">${escapeHtml(plate)}</text>
-    <text x="400" y="312" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="16" fill="#86868B">${escapeHtml(title)}</text>
-    <text x="400" y="346" text-anchor="middle" font-family="Inter, -apple-system, sans-serif" font-size="13" fill="#A1A1A6">Vista previa de documentación (.png)</text>
+    <rect x="48" y="48" width="704" height="504" rx="8" fill="#FFFFFF" stroke="${stroke}" stroke-width="2"/>
+    <text x="400" y="270" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="24" font-weight="600" fill="${ink}">${escapeHtml(plate)}</text>
+    <text x="400" y="312" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="16" fill="#5D6570">${escapeHtml(title)}</text>
+    <text x="400" y="346" text-anchor="middle" font-family="IBM Plex Sans, Segoe UI, sans-serif" font-size="13" fill="#5D6570">Vista previa de documentación (.png)</text>
   </svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }

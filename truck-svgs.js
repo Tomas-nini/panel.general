@@ -9,10 +9,9 @@
  *    existen ítems marcados en FALLA.
  *
  * 2. `renderDetailedAtego34SVG(options)`
- *    Boceto técnico vectorial 3/4 frontal-derecho calcado sobre las proporciones
- *    reales del Mercedes-Benz Atego furgón. Todo en blanco limpio con líneas
- *    técnicas y las 9 zonas de los 44 ítems mapeadas en capas que se iluminan
- *    en ROJO (#FF3B30) únicamente cuando presentan "FALLA" en la planilla.
+ *    Vista 3/4 de la ficha: el Atego descripto en centímetros y proyectado en
+ *    perspectiva, en metal grafito y vidrio ahumado. Las 9 zonas de los 44 ítems
+ *    se encienden en rojo únicamente cuando presentan "FALLA" en la planilla.
  */
 
 window.TruckSVGs = (function () {
@@ -34,10 +33,10 @@ window.TruckSVGs = (function () {
 
     var palette = {
       none:     { c1: '#FFFFFF', c2: '#FFFFFF', stroke: '#2C2C2E', detail: '#8E8E93', glass: '#F2F2F7' },
-      light:    { c1: '#FFE066', c2: '#FFCC00', stroke: '#2C2C2E', detail: '#7A5900', glass: '#FFF8DB' },
-      medium:   { c1: '#FFB340', c2: '#FF9500', stroke: '#2C2C2E', detail: '#7A3E00', glass: '#FFF1DB' },
-      high:     { c1: '#FF6961', c2: '#FF3B30', stroke: '#7A110B', detail: '#6E140E', glass: '#FFE5E3' },
-      critical: { c1: '#FF453A', c2: '#FF2D20', stroke: '#690B05', detail: '#5C0A05', glass: '#FFDAD7' }
+      light:    { c1: '#F5D27A', c2: '#F1C24F', stroke: '#2C2C2E', detail: '#7A5900', glass: '#FFF8DB' },
+      medium:   { c1: '#E8A04E', c2: '#E08A2C', stroke: '#2C2C2E', detail: '#7A3E00', glass: '#FFF1DB' },
+      high:     { c1: '#FF7A70', c2: '#F2554A', stroke: '#7A110B', detail: '#6E140E', glass: '#FFE5E3' },
+      critical: { c1: '#F2554A', c2: '#DE3B30', stroke: '#690B05', detail: '#5C0A05', glass: '#FFDAD7' }
     };
 
     var pal = palette[severity] || palette.none;
@@ -49,10 +48,10 @@ window.TruckSVGs = (function () {
     var hasTireOrBrakeIssue = broken.indexOf('neumaticos_vigia') !== -1 || broken.indexOf('frenos_fugas') !== -1;
     var hasPalaIssue = broken.indexOf('pala_hidraulica') !== -1;
 
-    var wheelFill = hasTireOrBrakeIssue ? '#FF3B30' : '#3A3A3C';
-    var headlampFill = hasLightIssue ? '#FF3B30' : '#F5F5F7';
+    var wheelFill = hasTireOrBrakeIssue ? '#F2554A' : '#5A616C';
+    var headlampFill = hasLightIssue ? '#F2554A' : '#F5F5F7';
     var headlampStroke = hasLightIssue ? '#B80D04' : '#636366';
-    var rearTailStroke = hasPalaIssue ? '#FF3B30' : pal.stroke;
+    var rearTailStroke = hasPalaIssue ? '#F2554A' : pal.stroke;
     var rearTailWidth = hasPalaIssue ? '3.2' : '1.6';
 
     return [
@@ -140,303 +139,473 @@ window.TruckSVGs = (function () {
     ].join('\n');
   }
 
+  /* ==========================================================================
+     CAMIÓN 3/4 DE LA FICHA
+     El Atego se describe en centímetros y se proyecta en perspectiva:
+       x = largo (0 en el paragolpes, negativo hacia atrás)
+       y = ancho (-125 es el lado que se ve, +125 el opuesto)
+       z = alto  (0 en el piso)
+     Colores: clases `m-*` en styles.css. El volumen son degradados neutros
+     encima, así una zona con falla cambia de color sin perder la forma.
+     ========================================================================== */
+  var OJO = { x: 1010, y: -1130, z: 205 };
+  var MIRA = { x: -330, y: 10, z: 172 };
+  var CAMARA = (function () {
+    var fx = MIRA.x - OJO.x, fy = MIRA.y - OJO.y, fz = MIRA.z - OJO.z;
+    var l = Math.sqrt(fx * fx + fy * fy + fz * fz);
+    fx /= l; fy /= l; fz /= l;
+    var h = Math.sqrt(fx * fx + fy * fy);
+    var rx = fy / h, ry = -fx / h;
+    return { f: [fx, fy, fz], r: [rx, ry, 0], u: [ry * fz, -rx * fz, rx * fy - ry * fx] };
+  })();
+  var ZOOM = 2140;
+  var CENTRO = { x: 512, y: 520 };
+
+  function proyectar(x, y, z) {
+    var a = x - OJO.x, b = y - OJO.y, c = z - OJO.z;
+    var f = CAMARA.f, r = CAMARA.r, u = CAMARA.u;
+    var fondo = a * f[0] + b * f[1] + c * f[2];
+    return [
+      CENTRO.x + ZOOM * (a * r[0] + b * r[1]) / fondo,
+      CENTRO.y - ZOOM * (a * u[0] + b * u[1] + c * u[2]) / fondo
+    ];
+  }
+
+  function n1(v) { return Math.round(v * 10) / 10; }
+
+  function trazo(pts, abierto) {
+    return 'M' + pts.map(function (p) { return n1(p[0]) + ' ' + n1(p[1]); }).join('L') + (abierto ? '' : 'Z');
+  }
+
+  // Superficies: reciben dos medidas propias y devuelven el punto proyectado
+  function caja(x, z) { return proyectar(x, -125, z); }            // lateral del furgón
+  function cajaFrente(y, z) { return proyectar(-190, y, z); }
+  function plano(y0) { return function (x, z) { return proyectar(x, y0, z); }; }
+  function lado(x, z) {                                             // lateral de cabina
+    return proyectar(x, -116 + Math.max(0, z - 160) * 0.07, z);
+  }
+  function caida(z) {                                               // inclinación del frente
+    if (z < 92) return 0;
+    if (z < 160) return -(z - 92) * 0.1;
+    return -6.8 - (z - 160) * 0.34 - Math.max(0, z - 255) * 0.5;
+  }
+  function frente(y, z) {
+    var ancho = 116 - Math.max(0, z - 160) * 0.07;
+    var t = Math.min(1, Math.abs(y) / 116);
+    return proyectar(caida(z) - 20 * Math.pow(t, 5), y * ancho / 116, z);
+  }
+
+  // Polígono sobre una superficie, subdividido para que siga la curva
+  function sobre(sup, pts, abierto) {
+    var out = [], i, k, a, b, tope = abierto ? pts.length - 1 : pts.length;
+    for (i = 0; i < tope; i++) {
+      a = pts[i]; b = pts[(i + 1) % pts.length];
+      for (k = 0; k < 8; k++) out.push(sup(a[0] + (b[0] - a[0]) * k / 8, a[1] + (b[1] - a[1]) * k / 8));
+    }
+    if (abierto) out.push(sup(pts[tope][0], pts[tope][1]));
+    return trazo(out, abierto);
+  }
+
+  // Cuadrilátero de esquinas redondeadas (puntos en orden, r en cm)
+  function redondo(sup, pts, r) {
+    var out = [];
+    pts.forEach(function (p, i) {
+      var a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
+      var la = Math.sqrt(Math.pow(a[0] - p[0], 2) + Math.pow(a[1] - p[1], 2));
+      var lb = Math.sqrt(Math.pow(b[0] - p[0], 2) + Math.pow(b[1] - p[1], 2));
+      var ra = Math.min(r, la / 2) / la, rb = Math.min(r, lb / 2) / lb;
+      var p0 = [p[0] + (a[0] - p[0]) * ra, p[1] + (a[1] - p[1]) * ra];
+      var p1 = [p[0] + (b[0] - p[0]) * rb, p[1] + (b[1] - p[1]) * rb];
+      var k, t;
+      for (k = 0; k <= 5; k++) {
+        t = k / 5;
+        out.push([
+          (1 - t) * (1 - t) * p0[0] + 2 * t * (1 - t) * p[0] + t * t * p1[0],
+          (1 - t) * (1 - t) * p0[1] + 2 * t * (1 - t) * p[1] + t * t * p1[1]
+        ]);
+      }
+    });
+    return sobre(sup, out);
+  }
+  function rect(sup, a0, b0, a1, b1, r) {
+    return redondo(sup, [[a0, b0], [a1, b0], [a1, b1], [a0, b1]], r || 0.01);
+  }
+
+  // Arco o círculo sobre una superficie
+  function arco(sup, a, b, r, desde, hasta) {
+    var pts = [], entero = desde === undefined, i, g;
+    for (i = 0; i <= 40; i++) {
+      g = entero ? i / 40 * 360 : desde + (hasta - desde) * i / 40;
+      pts.push(sup(a + r * Math.cos(g * Math.PI / 180), b + r * Math.sin(g * Math.PI / 180)));
+    }
+    return trazo(pts, !entero);
+  }
+
+  // Envolvente de dos círculos iguales a distinta profundidad (cubiertas, tanques)
+  function rodillo(x, z, r, yCerca, yLejos) {
+    var pts = [], i, g;
+    for (i = 0; i < 48; i++) {
+      g = i / 48 * 2 * Math.PI;
+      pts.push(proyectar(x + r * Math.cos(g), yCerca, z + r * Math.sin(g)));
+      pts.push(proyectar(x + r * Math.cos(g), yLejos, z + r * Math.sin(g)));
+    }
+    return trazo(envolvente(pts));
+  }
+  function envolvente(pts) {
+    pts.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    function cruz(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    function media(lista) {
+      var m = [];
+      lista.forEach(function (p) {
+        while (m.length > 1 && cruz(m[m.length - 2], m[m.length - 1], p) <= 0) m.pop();
+        m.push(p);
+      });
+      m.pop();
+      return m;
+    }
+    return media(pts).concat(media(pts.slice().reverse()));
+  }
+
+  // Matriz para apoyar texto o el logo sobre una cara (1 unidad = 1 cm)
+  function apoyar(sup, a, b) {
+    var o = sup(a, b), u = sup(a + 10, b), v = sup(a, b - 10);
+    return 'matrix(' + [(u[0] - o[0]) / 10, (u[1] - o[1]) / 10, (v[0] - o[0]) / 10, (v[1] - o[1]) / 10]
+      .map(function (n) { return n.toFixed(4); }).join(',') + ',' + n1(o[0]) + ',' + n1(o[1]) + ')';
+  }
+
+  // Pieza con volumen: color de la zona + degradado neutro encima
+  function pieza(clase, d, sombra) {
+    return '<path class="' + clase + '" d="' + d + '"/>' +
+      (sombra ? '<path class="m-sombra" fill="url(#at-' + sombra + ')" d="' + d + '"/>' : '');
+  }
+  function linea(clase, d) { return '<path class="' + clase + '" fill="none" d="' + d + '"/>'; }
+
+  function rueda(x, yFuera, ancho, trasera) {
+    var R = 49, z = 49, sup = plano(yFuera), hondo = plano(yFuera + 7);
+    var out = [], i, g, r0;
+    out.push(pieza('m-goma', rodillo(x, z, R, yFuera, yFuera + ancho), 'rodado'));
+    // Dibujo de la banda de rodamiento
+    for (i = 1; i < 5; i++) out.push(linea('l-surco', arco(plano(yFuera + ancho * i / 5), x, z, R, -62, 74)));
+    for (i = -58; i < 74; i += 7) {
+      g = i * Math.PI / 180;
+      out.push(linea('l-surco', trazo([
+        proyectar(x + R * Math.cos(g), yFuera + 1, z + R * Math.sin(g)),
+        proyectar(x + R * Math.cos(g + 0.05), yFuera + ancho * 0.5, z + R * Math.sin(g + 0.05)),
+        proyectar(x + R * Math.cos(g), yFuera + ancho - 1, z + R * Math.sin(g))
+      ], true)));
+    }
+    out.push(pieza('m-goma', arco(sup, x, z, R - 1), 'flanco'));
+    out.push(linea('l-surco', arco(sup, x, z, 41)));
+    out.push(linea('l-filo', arco(sup, x, z, 47, 40, 150)));
+    // Llanta de acero
+    out.push(pieza('m-acero', arco(sup, x, z, 31), 'llanta'));
+    out.push(pieza('m-hueco', arco(hondo, x, z, 26.5), trasera ? 'copa' : ''));
+    out.push(pieza('m-acero', arco(hondo, x, z, trasera ? 21 : 25), 'llanta'));
+    for (i = 0; i < 10; i++) {
+      g = (i * 36 + 12) * Math.PI / 180;
+      out.push('<path class="m-hueco" d="' + arco(hondo, x + 19 * Math.cos(g), z + 19 * Math.sin(g), 2.9) + '"/>');
+    }
+    r0 = trasera ? hondo : plano(yFuera - 2);
+    out.push(pieza('m-acero', arco(r0, x, z, 13), 'llanta'));
+    for (i = 0; i < 10; i++) {
+      g = i * 36 * Math.PI / 180;
+      out.push('<path class="m-tuerca" d="' + arco(r0, x + 10.4 * Math.cos(g), z + 10.4 * Math.sin(g), 1.3) + '"/>');
+    }
+    out.push(pieza('m-acero', arco(plano(yFuera - 5), x, z, 6.5), 'llanta'));
+    return out.join('');
+  }
+
+  function tanque(x0, x1, z, r) {
+    // Cilindro acostado a lo largo del chasis: lateral visible + tapa delantera
+    var y = -98, pts = [], tapa = [], i, g, p;
+    for (i = 0; i < 40; i++) {
+      g = i / 40 * 2 * Math.PI;
+      p = proyectar(x1, y + r * Math.cos(g), z + r * Math.sin(g));
+      tapa.push(p); pts.push(p);
+      pts.push(proyectar(x0, y + r * Math.cos(g), z + r * Math.sin(g)));
+    }
+    return pieza('m-acero', trazo(envolvente(pts)), 'cilindro') + pieza('m-acero', trazo(tapa), 'copa') +
+      [0.22, 0.78].map(function (t) {
+        var x = x0 + (x1 - x0) * t, a = [], k;
+        for (k = 0; k <= 16; k++) {
+          g = (90 + k * 180 / 16) * Math.PI / 180;
+          a.push(proyectar(x, y + (r + 0.6) * Math.cos(g), z + (r + 0.6) * Math.sin(g)));
+        }
+        return linea('l-fleje', trazo(a, true));
+      }).join('');
+  }
+
+  function espejo(y, signo) {
+    var x = -8;
+    function cara(a, b) { return proyectar(x, y + signo * a, b); }
+    return linea('l-tubo', trazo([proyectar(-30, signo * 110, 246), cara(8, 243), cara(8, 172), proyectar(-30, signo * 112, 168)], true)) +
+      pieza('m-plastico', trazo(envolvente([
+        cara(0, 238), cara(20, 238), cara(20, 192), cara(0, 192),
+        proyectar(x - 9, y, 236), proyectar(x - 9, y, 194), proyectar(x - 9, y + signo * 20, 236), proyectar(x - 9, y + signo * 20, 194)
+      ])), 'panel') +
+      pieza('m-plastico', rect(cara, 1, 193, 19, 237, 5), 'luz') +
+      pieza('m-plastico', rect(cara, 1, 172, 19, 189, 5), 'luz');
+  }
+
+  function butaca(y) {
+    function s(a, b) { return proyectar(-78, a, b); }
+    return pieza('m-interior', redondo(s, [[y - 23, 150], [y + 23, 150], [y + 19, 214], [y - 19, 214]], 8), 'panel') +
+      pieza('m-interior', rect(s, y - 12, 217, y + 12, 236, 6), 'panel') +
+      linea('l-cinto', trazo([s(y + 17, 212), s(y - 16, 156)], true));
+  }
+
+  function faro(signo) {
+    function f(a, b) { return frente(signo * a, b); }
+    return pieza('m-optica', redondo(f, [[62, 60], [108, 63], [110, 84], [66, 83]], 6), 'vidrio') +
+      pieza('m-lente', arco(f, 78, 72, 7.6), 'lente') + pieza('m-foco', arco(f, 78, 72, 3.4)) +
+      pieza('m-lente', arco(f, 94, 73, 5.8), 'lente') + pieza('m-foco', arco(f, 94, 73, 2.5)) +
+      pieza('m-giro', rect(f, 102, 66, 107, 81, 2)) +
+      linea('l-led', sobre(f, [[67, 81], [106, 82]], true));
+  }
+
+  function degradado(id, dir, paradas) {
+    var xy = dir === 'v' ? 'x1="0" y1="0" x2="0" y2="1"' : dir === 'h' ? 'x1="0" y1="0" x2="1" y2="0"' : 'x1="0" y1="0" x2="1" y2="1"';
+    var tipo = dir === 'r' ? 'radialGradient' : 'linearGradient';
+    return '<' + tipo + ' id="at-' + id + '" ' + (dir === 'r' ? 'cx="0.5" cy="0.5" r="0.5"' : xy) + '>' +
+      paradas.map(function (p) {
+        return '<stop offset="' + p[0] + '" class="' + (p[1] < 0 ? 's-negro' : 's-luz') + '" stop-opacity="' + Math.abs(p[1]) + '"/>';
+      }).join('') + '</' + tipo + '>';
+  }
+
   /**
-   * Genera el boceto técnico interactivo 3/4 del Mercedes-Benz Atego Furgón
-   * para la columna izquierda del modal de detalle.
-   * Todo en blanco limpio, pintando en ROJO (#FF3B30) únicamente las zonas con "FALLA".
+   * Vista 3/4 del Mercedes-Benz Atego furgón para la ficha de la unidad: metal
+   * grafito y vidrio ahumado. Las zonas con "FALLA" se encienden en rojo.
    *
    * @param {Object} opts
-   * @param {string} opts.dominio - Patente de la unidad para dibujarla en el paragolpes
+   * @param {string} opts.dominio - Patente de la unidad, dibujada en el paragolpes
    * @param {Object} opts.activeZonesMap - Diccionario { zoneId: { index: 1, details: [...] } }
    */
   function renderDetailedAtego34SVG(opts) {
     var dominio = (opts && opts.dominio) ? String(opts.dominio).toUpperCase() : 'ATEGO';
     var activeMap = (opts && opts.activeZonesMap) || {};
+    var EJE_DEL = -132, EJE_TRAS = -575;
 
-    function zClass(zoneId) {
-      return activeMap[zoneId] ? 'atego-zone is-broken' : 'atego-zone is-ok';
+    // Una zona puede tener varias capas: lo de atrás se dibuja antes que lo de adelante
+    function zona(zoneId, partes) {
+      return '<g class="atego-zone ' + (activeMap[zoneId] ? 'is-broken' : 'is-ok') + '" data-zone="' + zoneId + '">' + partes.join('') + '</g>';
     }
 
-    function zAttrs(zoneId) {
-      return 'class="' + zClass(zoneId) + '" data-zone="' + zoneId + '"';
-    }
-
-    // Coordenadas de los pines numerados para las 9 zonas sobre el boceto 3/4
+    // Pines numerados, en las mismas medidas del camión
     var pinCoords = {
-      pala_hidraulica:    { x: 132, y: 652 },
-      furgon_carga:       { x: 252, y: 425 },
-      frenos_fugas:       { x: 338, y: 682 },
-      neumaticos_vigia:   { x: 444, y: 768 },
-      cabina_exterior:    { x: 476, y: 454 },
-      interior_seguridad: { x: 672, y: 446 },
-      motor_fluidos:      { x: 742, y: 616 },
-      patente_paragolpe:  { x: 743, y: 734 },
-      luces:              { x: 576, y: 708 }
+      pala_hidraulica:    proyectar(-752, -122, 70),
+      furgon_carga:       caja(-300, 285),
+      frenos_fugas:       proyectar(-300, -112, 66),
+      neumaticos_vigia:   proyectar(EJE_TRAS, -128, 49),
+      cabina_exterior:    lado(-92, 150),
+      interior_seguridad: frente(-20, 205),
+      motor_fluidos:      frente(48, 128),
+      patente_paragolpe:  frente(-50, 44),
+      luces:              frente(-86, 72)
     };
 
-    var pinsHtml = [];
-    Object.keys(activeMap).forEach(function (zoneId) {
-      var info = activeMap[zoneId];
-      var pt = pinCoords[zoneId];
-      if (!pt || !info) return;
-      pinsHtml.push(
-        '<g class="atego-callout-pin" data-zone="' + zoneId + '" transform="translate(' + pt.x + ',' + pt.y + ')">' +
-          '<circle class="pin-pulse" cx="0" cy="0" r="18" fill="rgba(255,59,48,0.25)" />' +
-          '<circle cx="0" cy="0" r="12.5" fill="#FF3B30" stroke="#FFFFFF" stroke-width="2.2" />' +
-          '<text x="0" y="4.2" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">' + info.index + '</text>' +
-        '</g>'
-      );
+    var pinsHtml = Object.keys(activeMap).map(function (zoneId) {
+      var info = activeMap[zoneId], pt = pinCoords[zoneId];
+      if (!pt || !info) return '';
+      return '<g class="atego-callout-pin" data-zone="' + zoneId + '" transform="translate(' + n1(pt[0]) + ',' + n1(pt[1]) + ')">' +
+          '<circle class="pin-pulse" r="23"/>' +
+          '<circle class="pin-disco" r="16"/>' +
+          '<text class="pin-numero" y="5.4" text-anchor="middle">' + info.index + '</text>' +
+        '</g>';
     });
 
+    var costuras = [], x, i;
+    for (x = -251; x > -790; x -= 61) costuras.push(linea('l-junta', sobre(caja, [[x, 119], [x, 361]], true)) + linea('l-reflejo', sobre(caja, [[x + 1.6, 119], [x + 1.6, 361]], true)));
+
+    var lamas = [];
+    for (i = 0; i < 4; i++) {
+      lamas.push(pieza('m-lama', redondo(frente, [[-66 + i * 3, 122 - i * 9.5], [66 - i * 3, 122 - i * 9.5], [66 - i * 3, 127.5 - i * 9.5], [-66 + i * 3, 127.5 - i * 9.5]], 2), 'lama'));
+    }
+
+    var cintas = [];
+    for (x = -780; x < -240; x += 72) cintas.push('<path class="m-cinta" d="' + rect(caja, x, 112, x + 44, 116) + '"/>');
+
+    function estrella(g, r) { return [Math.sin(g * Math.PI / 180) * r, 113 + Math.cos(g * Math.PI / 180) * r]; }
+    var puntas = [];
+    for (i = 0; i < 3; i++) puntas.push(estrella(i * 120, 12.6), estrella(i * 120 + 60, 2.6));
+
+    var perfilCabina = [[-20, 40], [-20, 92], [-26.8, 160], [-59, 255], [-75, 274], [-84, 279], [-178, 280], [-182, 268]];
+    var parabrisas = redondo(frente, [[-103, 163], [103, 163], [98, 252], [-98, 252]], 9);
+    var pasarueda = [];
+    for (i = 0; i <= 14; i++) pasarueda.push([EJE_DEL + 56 * Math.cos((i / 14 * 158 + 14) * Math.PI / 180), 47 + 56 * Math.sin((i / 14 * 158 + 14) * Math.PI / 180)]);
+    // pasarueda va del frente hacia atrás; el contorno de la cabina lo recorre al revés
+    var contornoLado = perfilCabina.slice(0, 8).concat([[-182, 100]], pasarueda.slice().reverse().filter(function (p) { return p[0] > -181; }), [[EJE_DEL + 58, 40]]);
+
     return [
-      '<svg class="atego-34-svg" viewBox="85 198 860 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagnóstico técnico Mercedes-Benz Atego ' + escapeXml(dominio) + '">',
-      '  <defs>',
-      '    <filter id="brokenGlow" x="-15%" y="-15%" width="130%" height="130%">',
-      '      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#FF3B30" flood-opacity="0.28" />',
-      '    </filter>',
-      '    <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">',
-      '      <stop offset="0%" stop-color="rgba(0,0,0,0.10)" />',
-      '      <stop offset="70%" stop-color="rgba(0,0,0,0.04)" />',
-      '      <stop offset="100%" stop-color="rgba(0,0,0,0)" />',
-      '    </radialGradient>',
-      '  </defs>',
+      '<svg class="atego-34-svg" viewBox="60 228 900 566" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagnóstico técnico Mercedes-Benz Atego ' + escapeXml(dominio) + '">',
+      '<defs>',
+      degradado('panel', 'v', [[0, 0.14], [0.35, 0.04], [0.36, -0.02], [1, -0.42]]),
+      degradado('caja', 'h', [[0, -0.5], [0.45, -0.12], [0.8, 0.08], [1, 0.16]]),
+      degradado('cajav', 'v', [[0, 0.16], [0.18, 0.02], [0.6, -0.05], [1, -0.5]]),
+      degradado('frente', 'h', [[0, 0.2], [0.12, 0.06], [0.5, 0.1], [1, -0.35]]),
+      degradado('baja', 'v', [[0, -0.02], [1, -0.5]]),
+      degradado('vidrio', 'd', [[0, 0.3], [0.3, 0.06], [0.31, 0.16], [0.46, 0.04], [0.47, -0.05], [1, -0.4]]),
+      degradado('rodado', 'h', [[0, -0.6], [0.6, -0.1], [0.86, 0.12], [1, -0.4]]),
+      degradado('flanco', 'v', [[0, 0.16], [0.4, 0.02], [1, -0.5]]),
+      degradado('llanta', 'd', [[0, 0.5], [0.35, 0.08], [0.6, -0.25], [1, 0.12]]),
+      degradado('copa', 'r', [[0, 0.05], [0.7, -0.2], [1, -0.55]]),
+      degradado('cilindro', 'v', [[0, -0.1], [0.25, 0.4], [0.5, 0.02], [1, -0.6]]),
+      degradado('lama', 'v', [[0, 0.32], [0.5, 0.02], [1, -0.4]]),
+      degradado('luz', 'v', [[0, 0.16], [1, -0.2]]),
+      degradado('lente', 'r', [[0, 0.55], [0.5, 0.1], [0.8, -0.3], [1, 0.4]]),
+      '<radialGradient id="at-piso" cx="0.5" cy="0.5" r="0.5"><stop offset="0" class="s-negro" stop-opacity="0.75"/><stop offset="0.6" class="s-negro" stop-opacity="0.4"/><stop offset="1" class="s-negro" stop-opacity="0"/></radialGradient>',
+      '<radialGradient id="at-estudio" cx="0.5" cy="0.5" r="0.5"><stop offset="0" class="s-estudio" stop-opacity="0.5"/><stop offset="0.55" class="s-estudio" stop-opacity="0.18"/><stop offset="1" class="s-estudio" stop-opacity="0"/></radialGradient>',
+      '<clipPath id="at-parabrisas"><path d="' + parabrisas + '"/></clipPath>',
+      '</defs>',
 
-      '  <!-- Sombra de apoyo sobre piso -->',
-      '  <ellipse cx="515" cy="825" rx="390" ry="24" fill="url(#floorShadow)" />',
+      // Luz de estudio detrás y sombra de apoyo
+      '<ellipse class="m-fondo" cx="520" cy="440" rx="450" ry="290" fill="url(#at-estudio)"/>',
+      '<ellipse class="m-fondo" cx="500" cy="706" rx="440" ry="66" fill="url(#at-piso)"/>',
 
-      '  <!-- ================================================================ -->',
-      '  <!-- 1. PALA HIDRÁULICA TRASERA, LLAVE Y CONTROL DE COMANDO           -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('pala_hidraulica') + '>',
-      '    <!-- Columna vertical y cilindro elevador de pala hidráulica -->',
-      '    <polygon class="zone-detail-fill" points="98,324 106,321 106,604 98,601" />',
-      '    <!-- Brazo hidráulico + plataforma plegada trasera -->',
-      '    <line class="zone-outline" x1="112" y1="600" x2="124" y2="662" stroke-width="2.6" />',
-      '    <line class="zone-outline" x1="148" y1="604" x2="156" y2="664" stroke-width="2.6" />',
-      '    <polygon class="zone-surface" points="104,648 172,656 172,688 104,680" />',
-      '    <line class="zone-seam" x1="112" y1="664" x2="164" y2="670" stroke-width="1.6" />',
-      '    <!-- Caja lateral de llave y control de comando de pala -->',
-      '    <rect class="zone-badge" x="150" y="612" width="24" height="22" rx="3" />',
-      '    <circle class="zone-hub" cx="158" cy="623" r="3" />',
-      '    <circle class="zone-hub" cx="167" cy="623" r="2.5" />',
-      '  </g>',
+      // Bajos y ruedas del lado opuesto
+      pieza('m-chasis', trazo([proyectar(-20, -40, 92), proyectar(-795, -40, 96), proyectar(-795, -40, 66), proyectar(-20, -40, 62)])),
+      zona('neumaticos_vigia', [
+        pieza('m-goma', rodillo(EJE_TRAS, 49, 49, 70, 118), 'rodado'),
+        pieza('m-goma', rodillo(EJE_DEL, 49, 49, 88, 116), 'rodado')
+      ]),
+      '<path class="m-tunel" d="' + trazo(envolvente([[-60, -114, 40], [-60, -114, 100], [-184, -114, 110], [-184, -114, 60], [-60, -40, 100], [-184, -40, 50]].map(function (p) { return proyectar(p[0], p[1], p[2]); }))) + '"/>',
 
-      '  <!-- ================================================================ -->',
-      '  <!-- 2. CAJA FURGÓN, CERRADURAS FURGÓN, FAJAS SUJECIÓN Y SEPARADOR    -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('furgon_carga') + '>',
-      '    <!-- Panel lateral derecho del furgón -->',
-      '    <polygon class="zone-surface" points="104,319 378,213 378,632 104,598" />',
-      '    <!-- Frente superior del furgón detrás de cabina -->',
-      '    <polygon class="zone-surface" points="378,213 746,237 746,362 516,340 416,352 406,630 378,632" />',
-      '    <!-- Perfilería perimetral de aluminio -->',
-      '    <polygon class="zone-detail-fill" points="104,319 378,213 746,237 746,247 378,224 104,328" />',
-      '    <polygon class="zone-detail-fill" points="104,585 378,617 378,632 104,598" />',
-      '    <line class="zone-seam" x1="378" y1="213" x2="378" y2="632" stroke-width="2.2" />',
-      '    <!-- Riel interno proyectado de fajas de sujeción de carros y separador -->',
-      '    <line class="zone-seam" x1="108" y1="458" x2="374" y2="418" stroke-dasharray="6 4" stroke-width="1.5" />',
-      '    <!-- Costuras verticales de paneles remachados del furgón -->',
-      '    <line class="zone-seam" x1="142" y1="305" x2="142" y2="590" stroke-dasharray="2 5" />',
-      '    <line class="zone-seam" x1="186" y1="288" x2="186" y2="595" stroke-dasharray="2 5" />',
-      '    <line class="zone-seam" x1="236" y1="269" x2="236" y2="601" stroke-dasharray="2 5" />',
-      '    <line class="zone-seam" x1="292" y1="247" x2="292" y2="608" stroke-dasharray="2 5" />',
-      '    <line class="zone-seam" x1="342" y1="227" x2="342" y2="613" stroke-dasharray="2 5" />',
-      '    <line class="zone-seam" x1="462" y1="224" x2="462" y2="344" stroke-dasharray="2 5" />',
-      '    <line class="zone-seam" x1="570" y1="231" x2="570" y2="342" stroke-dasharray="2 5" />',
-      '    <line class="zone-seam" x1="672" y1="238" x2="672" y2="352" stroke-dasharray="2 5" />',
-      '    <!-- Herraje / cerradura lateral-trasera de furgón -->',
-      '    <rect class="zone-badge" x="110" y="472" width="8" height="44" rx="2" />',
-      '    <!-- Contorno exterior furgón -->',
-      '    <polygon class="zone-outline" fill="none" points="104,319 378,213 746,237 746,360 516,340 416,352 406,630 378,632 104,598" />',
-      '  </g>',
+      // Pala hidráulica plegada atrás
+      zona('pala_hidraulica', [
+        pieza('m-plastico', trazo([proyectar(-800, -118, 76), proyectar(-690, -118, 66), proyectar(-690, -118, 56), proyectar(-800, -118, 62)]), 'luz'),
+        pieza('m-aluminio', trazo([proyectar(-801, -124, 364), proyectar(-812, -124, 364), proyectar(-812, -124, 60), proyectar(-801, -124, 60)]), 'baja'),
+        linea('l-filo', trazo([proyectar(-801, -124, 364), proyectar(-801, -124, 60)], true)),
+        linea('l-tubo', trazo([proyectar(-770, -119, 66), proyectar(-806, -119, 92)], true)),
+        pieza('m-plastico', rect(plano(-121), -742, 74, -704, 101, 4), 'luz'),
+        '<path class="m-testigo" d="' + arco(plano(-122), -732, 88, 3.2) + '"/>',
+        '<path class="m-testigo" d="' + arco(plano(-122), -716, 88, 3.2) + '"/>'
+      ]),
 
-      '  <!-- ================================================================ -->',
-      '  <!-- 3. SISTEMA DE FRENOS Y FUGAS DE AIRE O LÍQUIDOS                  -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('frenos_fugas') + '>',
-      '    <!-- Circuito neumático/hidráulico de chasis y calderín de aire/frenos -->',
-      '    <line class="zone-harness" x1="232" y1="642" x2="442" y2="656" stroke-width="3.2" stroke-dasharray="6 3" />',
-      '    <rect class="zone-surface" x="292" y="646" width="88" height="76" rx="14" />',
-      '    <path class="zone-seam" fill="none" d="M318,646 L318,722 M354,646 L354,722" stroke-width="2" />',
-      '    <!-- Válvula/depósito de presión de aire y líquido de frenos -->',
-      '    <rect class="zone-badge" x="366" y="636" width="22" height="30" rx="4" />',
-      '    <circle class="zone-hub" cx="308" cy="658" r="5.5" />',
-      '    <!-- Pulmones y campanas de freno delantero y trasero -->',
-      '    <path class="zone-shock" d="M446,646 L446,710" stroke-width="6" stroke-linecap="round" />',
-      '    <path class="zone-brake-arc" fill="none" d="M417,716 A24,42 0 0,1 452,732" stroke-width="5.5" stroke-linecap="round" />',
-      '    <path class="zone-shock" d="M225,638 L225,686" stroke-width="5.5" stroke-linecap="round" />',
-      '    <path class="zone-brake-arc" fill="none" d="M202,688 A19,32 0 0,1 230,702" stroke-width="5" stroke-linecap="round" />',
-      '  </g>',
+      // Rueda de auxilio, detrás de los calderines
+      zona('neumaticos_vigia', [
+        pieza('m-goma', trazo(envolvente([0, 1].reduce(function (l, k) {
+          for (var j = 0; j < 24; j++) l.push(proyectar(-452 + 42 * Math.cos(j * Math.PI / 12), -68 + 42 * Math.sin(j * Math.PI / 12), 54 + k * 24));
+          return l;
+        }, []))), 'cilindro')
+      ]),
 
-      '  <!-- ================================================================ -->',
-      '  <!-- 4. NEUMÁTICOS DEL/TRAS, VIGÍA, RUEDA DE AUXILIO Y CRIQUE/LLAVE   -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('neumaticos_vigia') + '>',
-      '    <!-- Larguero soporte trasero -->',
-      '    <polygon class="zone-detail-fill" points="172,612 288,625 288,648 172,638" />',
-      '    <!-- Ruedas duales traseras -->',
-      '    <ellipse class="zone-wheel-tire" cx="195" cy="716" rx="31" ry="67" />',
-      '    <ellipse class="zone-wheel-tire" cx="222" cy="718" rx="37" ry="70" />',
-      '    <ellipse class="zone-wheel-rim" cx="215" cy="718" rx="21" ry="44" />',
-      '    <ellipse class="zone-seam" fill="none" cx="218" cy="718" rx="16" ry="34" />',
-      '    <!-- Maza trasera + rotor Vigía -->',
-      '    <ellipse class="zone-hub" cx="211" cy="718" rx="10" ry="18" />',
-      '    <line class="zone-outline" x1="211" y1="674" x2="211" y2="718" stroke-width="1.8" />',
-      '    <!-- Rueda de auxilio horizontal bajo chasis + porta crique/llave -->',
-      '    <rect class="zone-surface" x="244" y="682" width="50" height="25" rx="7" />',
-      '    <rect class="zone-badge" x="256" y="652" width="26" height="22" rx="3" />',
+      // Frenos: calderines de aire y cañería
+      zona('frenos_fugas', [
+        linea('l-cano', trazo([proyectar(-190, -112, 92), proyectar(-300, -112, 96), proyectar(-420, -112, 92), proyectar(-520, -112, 92)], true)),
+        linea('l-cano', trazo([proyectar(-300, -112, 96), proyectar(-300, -112, 84)], true)),
+        tanque(-392, -304, 66, 19),
+        tanque(-292, -214, 66, 19),
+        pieza('m-plastico', rect(plano(-119), -308, 78, -288, 98, 3), 'luz')
+      ]),
 
-      '    <!-- Neumático delantero izquierdo (lado conductor) -->',
-      '    <path class="zone-wheel-tire" d="M726,758 C728,818 824,818 828,754 Z" />',
-      '    <path class="zone-wheel-rim" d="M748,758 C750,795 804,795 806,755 Z" />',
-      '    <!-- Neumático delantero derecho principal + rotor calibrador Vigía -->',
-      '    <ellipse class="zone-wheel-tire" cx="445" cy="752" rx="50" ry="88" />',
-      '    <ellipse class="zone-seam" fill="none" cx="440" cy="752" rx="39" ry="74" />',
-      '    <ellipse class="zone-wheel-rim" cx="434" cy="754" rx="27" ry="54" />',
-      '    <ellipse class="zone-hub" cx="429" cy="754" rx="13" ry="25" />',
-      '    <line class="zone-outline" x1="429" y1="698" x2="429" y2="754" stroke-width="2" />',
-      '    <circle class="zone-detail-fill" cx="429" cy="722" r="2.3" />',
-      '    <circle class="zone-detail-fill" cx="429" cy="786" r="2.3" />',
-      '    <circle class="zone-detail-fill" cx="415" cy="736" r="2.3" />',
-      '    <circle class="zone-detail-fill" cx="415" cy="772" r="2.3" />',
-      '    <circle class="zone-detail-fill" cx="443" cy="736" r="2.3" />',
-      '    <circle class="zone-detail-fill" cx="443" cy="772" r="2.3" />',
-      '  </g>',
+      zona('neumaticos_vigia', [rueda(EJE_TRAS, -122, 50, true)]),
+      zona('frenos_fugas', [linea('l-freno', arco(plano(-116), EJE_TRAS, 49, 23.6, 100, 215))]),
 
-      '  <!-- ================================================================ -->',
-      '  <!-- 5. CABINA EXTERIOR, PARABRISAS, LIMPIAPARABRISAS, ESPEJOS        -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('cabina_exterior') + '>',
-      '    <!-- Estructura principal de la cabina -->',
-      '    <path class="zone-surface" d="M416,352 C445,338 492,334 532,335 L836,352 C854,354 866,364 872,382 L896,518 L898,526 L538,524 L532,666 L516,742 L476,742 L472,664 C458,622 422,608 398,626 L406,492 Z" />',
+      // Furgón
+      zona('furgon_carga', [
+        pieza('m-caja', rect(caja, -800, 108, -190, 372), 'caja'),
+        '<path class="m-sombra" fill="url(#at-cajav)" d="' + rect(caja, -800, 108, -190, 372) + '"/>',
+        costuras.join(''),
+        pieza('m-caja-frente', rect(cajaFrente, -125, 108, 125, 372), 'frente'),
+        '<path class="m-sombra" fill="url(#at-cajav)" d="' + rect(cajaFrente, -125, 108, 125, 372) + '"/>',
+        '<use href="#logoNini" class="m-logo" transform="' + apoyar(caja, -640, 298) + ' scale(0.16) translate(-1530 0)"/>',
+        pieza('m-aluminio', rect(caja, -800, 362, -190, 372), 'lama'),
+        pieza('m-aluminio', rect(cajaFrente, -125, 362, 125, 372), 'lama'),
+        pieza('m-aluminio', rect(caja, -800, 106, -190, 119), 'lama'),
+        pieza('m-aluminio', rect(caja, -800, 108, -793, 372), 'luz'),
+        pieza('m-aluminio', rect(caja, -196, 108, -190, 372), 'luz'),
+        linea('l-brillo', sobre(caja, [[-800, 372], [-190, 372]], true)),
+        linea('l-brillo', trazo([caja(-190, 372), caja(-190, 108)], true)),
+        linea('l-filo', trazo([cajaFrente(-125, 372), cajaFrente(125, 372)], true)),
+        pieza('m-acero', rect(caja, -789, 196, -784, 236, 2), 'llanta')
+      ]),
+      // Defensa lateral
+      pieza('m-chasis', rect(plano(-119), -505, 74, -412, 80, 2), 'lama'),
+      pieza('m-chasis', rect(plano(-119), -505, 54, -412, 60, 2), 'lama'),
 
-      '    <!-- Guardabarros curvo de cabina y estribos de acceso -->',
-      '    <path class="zone-detail-fill" d="M396,628 C428,602 468,622 480,676 L516,676 L516,744 L476,744 C470,678 442,630 396,644 Z" />',
-      '    <line class="zone-outline" x1="478" y1="696" x2="514" y2="696" />',
-      '    <line class="zone-outline" x1="478" y1="722" x2="514" y2="722" />',
+      // Rueda delantera: la cabina, con el pasarruedas calado, va por delante
+      zona('neumaticos_vigia', [rueda(EJE_DEL, -112, 30, false)]),
+      zona('frenos_fugas', [linea('l-freno', arco(plano(-106), EJE_DEL, 49, 27, 100, 215))]),
 
-      '    <!-- Puerta lateral, ventanilla y cerradura cabina -->',
-      '    <path class="zone-seam" fill="none" d="M432,364 L518,358 L524,598 L426,594 Z" />',
-      '    <polygon class="zone-glass" points="440,376 512,370 515,504 438,495" />',
-      '    <rect class="zone-hub" x="424" y="560" width="22" height="13" rx="3" />',
+      // Cabina: lateral y frente
+      zona('cabina_exterior', [
+        pieza('m-chapa', sobre(lado, contornoLado), 'panel'),
+        pieza('m-chapa', redondo(frente, [[-116, 92], [116, 92], [116, 270], [110, 279], [-110, 279], [-116, 270]], 5), 'frente'),
+        '<path class="m-sombra" fill="url(#at-luz)" d="' + rect(frente, -116, 92, 116, 160) + '"/>',
+        linea('l-brillo', sobre(frente, [[-116, 94], [-116, 266]], true)),
+        // Guardabarros y estribos
+        linea('l-guardabarros', arco(lado, EJE_DEL, 47, 58, 14, 150)),
+        pieza('m-plastico', redondo(lado, [[-20, 34], [-22, 92], [-66, 92], [-75, 34]], 4), 'panel'),
+        pieza('m-hueco', rect(lado, -66, 74, -28, 86, 3)), pieza('m-acero', rect(lado, -66, 72, -28, 75.5), 'lama'),
+        pieza('m-hueco', rect(lado, -68, 48, -27, 62, 3)), pieza('m-acero', rect(lado, -68, 46, -27, 49.5), 'lama'),
+        // Puerta, ventanilla y manija
+        linea('l-junta', redondo(lado, [[-30, 96], [-36, 166], [-62, 252], [-70, 266], [-142, 268], [-142, 118], [-112, 112], [-78, 100]], 7)),
+        linea('l-reflejo', sobre(lado, [[-34, 158], [-140, 158]], true)),
+        pieza('m-vidrio', redondo(lado, [[-42, 172], [-66, 248], [-72, 256], [-134, 258], [-134, 168]], 7), 'vidrio'),
+        linea('l-junta', sobre(lado, [[-60, 170], [-74, 254]], true)),
+        pieza('m-plastico', rect(lado, -136, 146, -114, 152, 2.5), 'lama'),
+        linea('l-junta', rect(lado, -176, 128, -150, 250, 5)),
+        // Parabrisas ahumado
+        pieza('m-plastico', redondo(frente, [[-108, 156], [108, 156], [103, 258], [-103, 258]], 10), 'luz'),
+        pieza('m-vidrio', parabrisas)
+      ]),
 
-      '    <!-- Parabrisas panorámico frontal + rejilla desempañador + limpiaparabrisas -->',
-      '    <polygon class="zone-glass" points="530,362 866,382 888,518 538,516" />',
-      '    <line class="zone-seam" x1="560" y1="510" x2="862" y2="511" stroke-dasharray="5 4" />',
-      '    <path class="zone-outline" fill="none" d="M554,515 L662,496 M622,503 L698,524" stroke-width="2.2" />',
-      '    <path class="zone-outline" fill="none" d="M716,515 L818,497 M782,503 L858,523" stroke-width="2.2" />',
+      '<g clip-path="url(#at-parabrisas)">',
+      zona('interior_seguridad', [
+        butaca(-48), butaca(52),
+        pieza('m-interior', redondo(frente, [[-100, 165], [100, 165], [99, 180], [30, 183], [12, 177], [-99, 177]], 4), 'luz'),
+        linea('l-volante', trazo([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23].map(function (k) {
+          var g = k * Math.PI / 12;
+          return proyectar(-52 + 7 * Math.sin(g), 52 + 21 * Math.cos(g), 184 + 13 * Math.sin(g));
+        }))),
+        pieza('m-interior', rect(frente, -90, 168, -81, 198, 3), 'cilindro'),
+        '<path class="m-testigo" d="' + rect(frente, -90, 182, -81, 188) + '"/>',
+        pieza('m-interior', rect(frente, -74, 170, -56, 185, 2), 'luz')
+      ]),
+      '</g>',
 
-      '    <!-- Antena de techo -->',
-      '    <line class="zone-seam" x1="588" y1="336" x2="564" y2="282" stroke-width="1.4" />',
+      zona('cabina_exterior', [
+        '<path class="m-sombra" fill="url(#at-vidrio)" d="' + parabrisas + '"/>',
+        linea('l-goma', sobre(frente, [[-70, 160], [-14, 176]], true)), linea('l-goma', sobre(frente, [[8, 160], [66, 176]], true)),
+        // Visera
+        pieza('m-plastico', redondo(function (y, z) { return proyectar(caida(256) + 9 - 14 * Math.pow(Math.abs(y) / 108, 4), y, z); }, [[-104, 250], [104, 250], [101, 265], [-101, 265]], 5), 'vidrio'),
+        espejo(-122, -1), espejo(122, 1)
+      ]),
 
-      '    <!-- Espejos retrovisores izquierdo y derecho + brazos tubulares -->',
-      '    <path class="zone-outline" fill="none" d="M446,374 L424,380 L424,496 L508,504" stroke-width="2.8" />',
-      '    <rect class="zone-hub" x="412" y="405" width="30" height="88" rx="6" />',
-      '    <path class="zone-outline" fill="none" d="M868,388 L918,396 L922,502 L888,505" stroke-width="2.8" />',
-      '    <rect class="zone-hub" x="902" y="418" width="22" height="78" rx="5" />',
-      '  </g>',
+      // Capot y parrilla
+      zona('motor_fluidos', [
+        pieza('m-chapa', redondo(frente, [[-100, 90], [100, 90], [104, 152], [-104, 152]], 9), 'luz'),
+        linea('l-junta', redondo(frente, [[-100, 90], [100, 90], [104, 152], [-104, 152]], 9)),
+        linea('l-brillo', sobre(frente, [[-96, 151], [96, 151]], true)),
+        pieza('m-rejilla', redondo(frente, [[-62, 88], [62, 88], [73, 133], [-73, 133]], 7), 'baja'),
+        lamas.join(''),
+        '<path class="m-hueco" d="' + arco(frente, 0, 113, 17) + '"/>',
+        pieza('m-cromo', sobre(frente, puntas), 'llanta'),
+        linea('l-cromo', arco(frente, 0, 113, 14.6)),
+        '<text class="m-letra" transform="' + apoyar(frente, 70, 139) + '" font-size="10" text-anchor="middle">Atego</text>'
+      ]),
 
-      '  <!-- ================================================================ -->',
-      '  <!-- 6. HABITÁCULO INTERIOR, TABLERO, BUTACAS, CINTURONES Y SEGURIDAD -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('interior_seguridad') + '>',
-      '    <!-- Luz interior de techo cabina -->',
-      '    <rect class="zone-badge" x="678" y="375" width="34" height="9" rx="3" />',
-      '    <!-- Butaca acompañante + apoyacabezas + cinturón de seguridad -->',
-      '    <path class="zone-interior" d="M578,498 L583,418 C583,408 625,408 627,418 L633,498 Z" />',
-      '    <rect class="zone-interior" x="591" y="388" width="28" height="22" rx="5" />',
-      '    <line class="zone-outline" x1="584" y1="416" x2="625" y2="494" stroke-width="1.8" />',
-      '    <!-- Butaca conductor + apoyacabezas + cinturón de seguridad -->',
-      '    <path class="zone-interior" d="M706,500 L711,430 C711,420 750,420 752,430 L756,500 Z" />',
-      '    <rect class="zone-interior" x="718" y="402" width="26" height="20" rx="5" />',
-      '    <line class="zone-outline" x1="749" y1="426" x2="712" y2="496" stroke-width="1.8" />',
-      '    <!-- Tablero de instrumentos + Volante y Bocina -->',
-      '    <path class="zone-detail-fill" d="M645,498 L835,500 L842,514 L640,513 Z" />',
-      '    <ellipse class="zone-hub" cx="766" cy="487" rx="28" ry="9" />',
-      '    <circle class="zone-badge" cx="766" cy="487" r="6" />',
-      '    <!-- Kit de seguridad en cabina (Matafuegos / Botiquín / Conos) -->',
-      '    <rect class="zone-badge" x="652" y="458" width="18" height="36" rx="4" />',
-      '    <rect class="zone-detail-fill" x="674" y="472" width="22" height="22" rx="3" />',
-      '  </g>',
+      zona('patente_paragolpe', [
+        pieza('m-paragolpe', redondo(frente, [[-116, 26], [116, 26], [117, 90], [-117, 90]], 9), 'frente'),
+        '<path class="m-sombra" fill="url(#at-baja)" d="' + redondo(frente, [[-116, 26], [116, 26], [117, 90], [-117, 90]], 9) + '"/>',
+        linea('l-brillo', sobre(frente, [[-112, 88.5], [112, 88.5]], true)),
+        pieza('m-rejilla', redondo(frente, [[-52, 58], [52, 58], [56, 82], [-56, 82]], 5), 'baja'),
+        linea('l-junta', sobre(frente, [[-53, 66], [53, 66]], true)), linea('l-junta', sobre(frente, [[-54, 74], [54, 74]], true)),
+        pieza('m-hueco', rect(frente, -100, 34, -66, 48, 5)), pieza('m-hueco', rect(frente, 66, 34, 100, 48, 5)),
+        pieza('m-patente', rect(frente, -31, 37, 31, 54, 2.5), 'luz'),
+        '<path class="m-patente-franja" d="' + rect(frente, -30, 50.6, 30, 53.4, 1) + '"/>',
+        '<text class="m-patente-texto" transform="' + apoyar(frente, 0, 39.6) + '" font-size="12" text-anchor="middle">' + escapeXml(dominio) + '</text>'
+      ]),
 
-      '  <!-- ================================================================ -->',
-      '  <!-- 7. FLUIDOS BAJO CAPOT (ACEITE MOTOR, REFRIGERANTE, HIDRÁULICO)   -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('motor_fluidos') + '>',
-      '    <!-- Capot frontal abatible con insignia ATEGO -->',
-      '    <polygon class="zone-surface" points="538,522 896,522 898,595 548,595" />',
-      '    <circle class="zone-seam" fill="none" cx="738" cy="544" r="5.5" />',
-      '    <text x="854" y="574" text-anchor="end" fill="#636366" font-size="13" font-weight="700" letter-spacing="1.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">ATEGO</text>',
+      zona('luces', [
+        faro(-1), faro(1),
+        pieza('m-giro', rect(lado, -40, 98, -28, 104, 2)),
+        [-78, 78].map(function (y) { return pieza('m-giro', rect(frente, y - 8, 271, y + 8, 275, 1.5)); }).join(''),
+        [-112, 112].map(function (y) { return pieza('m-giro', rect(cajaFrente, y - 6, 364, y + 6, 369, 1.5)); }).join(''),
+        cintas.join(''),
+        pieza('m-stop', rect(plano(-122), -799, 84, -788, 100, 2))
+      ]),
 
-      '    <!-- Parrilla trapezoidal Mercedes-Benz Atego (radiador refrigerante + depósitos fluidos) -->',
-      '    <polygon class="zone-grille" points="578,595 884,595 864,666 610,668" />',
-      '    <line class="zone-grille-rib" x1="590" y1="616" x2="877" y2="616" stroke-width="2.5" />',
-      '    <line class="zone-grille-rib" x1="600" y1="642" x2="870" y2="642" stroke-width="2.5" />',
-      '    <path class="zone-surface" d="M548,595 L578,595 L610,668 L546,668 Z" />',
-      '    <path class="zone-surface" d="M884,595 L898,595 L898,665 L864,666 Z" />',
-
-      '    <!-- Estrella Mercedes-Benz central -->',
-      '    <circle class="zone-star-ring" cx="742" cy="628" r="27" />',
-      '    <circle class="zone-star-inner" cx="742" cy="628" r="23" />',
-      '    <path class="zone-star-emblem" fill="none" stroke-width="2.6" stroke-linecap="round" d="M742,606 L742,628 M742,628 L723,640 M742,628 L761,640" />',
-
-      '    <!-- Boca inferior del radiador / cárter de aceite -->',
-      '    <polygon class="zone-grille" points="642,668 828,666 806,728 662,730" />',
-      '  </g>',
-
-      '  <!-- ================================================================ -->',
-      '  <!-- 8. PARAGOLPES, PATENTES E INSIGNIA EMPRESA Y OTRAS               -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('patente_paragolpe') + '>',
-      '    <!-- Placa insignia superior empresa en frente de furgón -->',
-      '    <rect class="zone-badge" x="542" y="247" width="60" height="15" rx="2" />',
-      '    <line class="zone-seam" x1="550" y1="254.5" x2="594" y2="254.5" stroke-width="1.6" />',
-
-      '    <!-- Cuerpo envolvente del paragolpes delantero -->',
-      '    <path class="zone-surface" d="M518,668 L642,668 L662,730 L806,728 L828,666 L904,665 L904,752 C852,762 630,768 522,766 Z" />',
-      '    <polygon class="zone-grille" points="672,744 804,741 798,753 678,755" />',
-      '    <path class="zone-seam" fill="none" d="M624,764 L644,734 L824,731 L842,758" />',
-
-      '    <!-- Portapatente y Chapa Patente con el Dominio real de la unidad -->',
-      '    <rect class="zone-plate-frame" x="698" y="684" width="90" height="30" rx="3.5" />',
-      '    <rect class="zone-plate-top" x="700" y="686" width="86" height="6" rx="1.5" />',
-      '    <text class="zone-plate-text" x="743" y="708" text-anchor="middle" font-size="13" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">' + escapeXml(dominio) + '</text>',
-      '  </g>',
-
-      '  <!-- ================================================================ -->',
-      '  <!-- 9. LUCES EXTERIORES, SEÑALIZADORES, BALIZAS Y CINTAS REFLECTANTES -->',
-      '  <!-- ================================================================ -->',
-      '  <g ' + zAttrs('luces') + '>',
-      '    <!-- Óptica delantera derecha (bajas, altas, posición y giro) -->',
-      '    <rect class="zone-lamp-housing" x="532" y="690" width="94" height="37" rx="8" />',
-      '    <circle class="zone-lamp-lens" cx="564" cy="709" r="13.5" />',
-      '    <circle class="zone-lamp-core" cx="564" cy="709" r="6" />',
-      '    <circle class="zone-lamp-lens" cx="598" cy="710" r="9.5" />',
-      '    <!-- Señalizador lateral en guardabarros cabina -->',
-      '    <rect class="zone-lamp-marker" x="497" y="675" width="12" height="15" rx="3" />',
-
-      '    <!-- Óptica delantera izquierda -->',
-      '    <rect class="zone-lamp-housing" x="842" y="684" width="58" height="36" rx="8" />',
-      '    <circle class="zone-lamp-lens" cx="863" cy="702" r="11.5" />',
-      '    <circle class="zone-lamp-core" cx="863" cy="702" r="5" />',
-      '    <circle class="zone-lamp-lens" cx="887" cy="701" r="8.5" />',
-
-      '    <!-- Luces de alto y ancho (gálibo superior cabina y furgón) -->',
-      '    <ellipse class="zone-lamp-marker" cx="496" cy="341" rx="7" ry="3.5" />',
-      '    <rect class="zone-lamp-marker" x="392" y="216" width="12" height="5" rx="2" />',
-      '    <rect class="zone-lamp-marker" x="702" y="236" width="12" height="5" rx="2" />',
-      '    <!-- Faros traseros (freno / retroceso / baliza) y cintas reflectantes laterales -->',
-      '    <rect class="zone-lamp-marker" x="108" y="601" width="14" height="7" rx="2" />',
-      '    <rect class="zone-lamp-marker" x="148" y="592" width="22" height="4.5" rx="1" />',
-      '    <rect class="zone-lamp-marker" x="210" y="600" width="22" height="4.5" rx="1" />',
-      '    <rect class="zone-lamp-marker" x="276" y="608" width="22" height="4.5" rx="1" />',
-      '    <rect class="zone-lamp-marker" x="342" y="616" width="22" height="4.5" rx="1" />',
-      '  </g>',
-
-      '  <!-- Pines numerados de diagnóstico sobre zonas en rojo -->',
-      '  <g class="atego-pins-layer">',
-      pinsHtml.join('\n'),
-      '  </g>',
+      '<g class="atego-pins-layer">' + pinsHtml.join('') + '</g>',
       '</svg>'
     ].join('\n');
   }
