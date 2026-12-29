@@ -562,6 +562,7 @@
 
     dom.mEdit.hidden = st.editing;
     dom.mCancel.hidden = !st.editing;
+    if (!dom.mSave.classList.contains('is-loading')) U.setBtnState(dom.mSave, '');
     dom.mSave.hidden = !st.editing;
     dom.mSave.textContent = isNew ? 'Agregar a la planilla' : 'Guardar cambios';
     dom.mRowInfo.textContent = isNew ? '' : (st.source === 'demo' ? 'Modo Demo' : 'Fila ' + p.row + ' de la planilla');
@@ -603,7 +604,7 @@
         items.push('<div class="cd-field"><span class="cd-field-label">Docs. vencidos (planilla)</span><span class="cd-field-value">' +
           U.escapeHtml(p.docsVencidos !== undefined && p.docsVencidos !== '' ? String(p.docsVencidos) : '—') + '</span></div>');
       }
-      return '<section class="cd-group"><h4>' + U.escapeHtml(g.title) + '</h4><div class="cd-grid">' + items.join('') + '</div></section>';
+      return '<section class="cd-group"><h3>' + U.escapeHtml(g.title) + '</h3><div class="cd-grid">' + items.join('') + '</div></section>';
     }).join('');
   }
 
@@ -634,7 +635,7 @@
         return '<div class="form-field cd-form-field' + (f.wide ? ' is-wide' : '') + '"><label for="' + id + '">' + U.escapeHtml(f.label) +
           (f.required ? ' <span class="cd-req">*</span>' : '') + '</label>' + input + '</div>';
       });
-      return '<section class="cd-group"><h4>' + U.escapeHtml(g.title) + '</h4><div class="cd-grid">' + items.join('') + '</div></section>';
+      return '<section class="cd-group"><h3>' + U.escapeHtml(g.title) + '</h3><div class="cd-grid">' + items.join('') + '</div></section>';
     }).join('');
     html += '<datalist id="cdCondicionList">' + conds.map(function (c) { return '<option value="' + U.escapeAttr(c) + '"></option>'; }).join('') + '</datalist>';
     html += '<p class="field-help">“Docs. vencidos” y “Estado documentación” los calcula la planilla con sus fórmulas. Ctrl+Enter guarda · Esc cancela.</p>';
@@ -701,6 +702,7 @@
       saveDemo();
       render();
       setEditing(false);
+      flashSaved();
       showModalFeedback('Modo Demo: guardado solo en este navegador.', true);
       return;
     }
@@ -711,6 +713,7 @@
       ? { module: 'conductores', action: 'add', fields: changes }
       : { module: 'conductores', action: 'update', row: p.row, match: { dni: p.dni, apellido: p.apellido, nombre: p.nombre }, fields: changes };
 
+    var saved = false;
     App.postAction(body)
       .then(function (data) {
         var fresh = data.conductor ? enrich(data.conductor) : null;
@@ -726,6 +729,7 @@
         }
         render();
         setEditing(false);
+        saved = true;
         showModalFeedback(p.isNew
           ? 'Listo: ' + (fresh ? fresh._fullName : '') + ' quedó en la fila ' + (fresh ? fresh.row : '?') + ' de la planilla.'
           : 'Listo: ' + (data.changed || 0) + (data.changed === 1 ? ' dato actualizado' : ' datos actualizados') + ' en la planilla.', true);
@@ -733,12 +737,23 @@
       .catch(function (err) {
         showModalFeedback('No se pudo guardar (' + err.message + ').', false);
       })
-      .finally(function () { setBusy(false); });
+      .finally(function () {
+        setBusy(false);
+        if (saved) flashSaved();
+      });
   }
 
   function setBusy(b) {
-    dom.mSave.disabled = b;
+    U.setBtnState(dom.mSave, b ? 'loading' : '');
     dom.mCancel.disabled = b;
+  }
+
+  // La ficha ya volvió a lectura: el botón queda un momento a la vista para confirmar
+  function flashSaved() {
+    dom.mSave.hidden = false;
+    U.setBtnState(dom.mSave, 'saved');
+    clearTimeout(flashSaved._t);
+    flashSaved._t = setTimeout(function () { dom.mSave.hidden = !st.editing; }, 1150);
   }
 
   /* ------------------------------------------------------------------------
@@ -863,10 +878,21 @@
 
   function copyText(text, el) {
     var done = function () {
-      if (!el) return;
+      if (!el || el.classList.contains('is-copied')) return;
+      // En los datos el aviso sale al lado (CSS); en los botones reemplaza el texto
+      var label = el.tagName === 'BUTTON' ? el.textContent : '';
       el.classList.add('is-copied');
-      setTimeout(function () { el.classList.remove('is-copied'); }, 1100);
-      showBanner('Copiado: ' + text, true);
+      if (label) {
+        el.style.minWidth = el.offsetWidth + 'px';
+        el.textContent = 'Copiado ✓';
+      }
+      setTimeout(function () {
+        el.classList.remove('is-copied');
+        if (label) {
+          el.textContent = label;
+          el.style.minWidth = '';
+        }
+      }, 1100);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(String(text)).then(done, function () { fallbackCopy(text); done(); });

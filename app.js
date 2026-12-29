@@ -90,9 +90,28 @@
       today: function () { return getBrowserTodayMidnight(); },
       escapeHtml: function (s) { return escapeHtml(s); },
       escapeAttr: function (s) { return escapeAttr(s); },
-      normalizeKey: function (s) { return normalizeDominioKey(s); }
+      normalizeKey: function (s) { return normalizeDominioKey(s); },
+      setBtnState: setBtnState
     }
   };
+
+  // Estado de guardado dentro del botón: 'loading' | 'saved' | '' (vuelve al texto original)
+  function setBtnState(btn, mode) {
+    clearTimeout(btn._stateTimer);
+    // Si otro código ya cambió el texto, se respeta ese texto
+    if (btn._stateText && btn.textContent === btn._stateText) btn.textContent = btn._label;
+    btn._stateText = '';
+    btn.classList.remove('is-loading', 'is-saved');
+    btn.style.minWidth = '';
+    btn.disabled = Boolean(mode);
+    if (!mode) return;
+    btn._label = btn.textContent;
+    btn._stateText = mode === 'loading' ? 'Guardando…' : 'Guardado ✓';
+    btn.style.minWidth = btn.offsetWidth + 'px';
+    btn.classList.add('is-' + mode);
+    btn.textContent = btn._stateText;
+    if (mode === 'saved') btn._stateTimer = setTimeout(function () { setBtnState(btn, ''); }, 1200);
+  }
 
   function init() {
     cacheDom();
@@ -543,7 +562,7 @@
         priority: 3,
         diffDays: null,
         formattedDate: 'En gestión',
-        relativeText: 'EN TRÁMITE',
+        relativeText: 'En trámite',
         rawText: str
       };
     }
@@ -554,7 +573,7 @@
         priority: 1,
         diffDays: -1,
         formattedDate: 'Vencido',
-        relativeText: 'VENCIDO',
+        relativeText: 'Vencido',
         rawText: str
       };
     }
@@ -1170,7 +1189,6 @@
       '<section class="base-section ' + sec.cssClass + '">',
       '  <div class="base-section-header">',
       '    <div class="base-title-group">',
-      '      <span class="base-indicator-pill" aria-hidden="true"></span>',
       '      <h2 class="base-section-title">' + escapeHtml(sec.title) + '</h2>',
       '      <span class="base-unit-count">' + sec.list.length + (sec.list.length === 1 ? ' móvil' : ' móviles') + '</span>',
       '    </div>',
@@ -1222,7 +1240,7 @@
       '  <div class="card-model-line" title="' + escapeAttr(unit.vehiculo + ' · ' + unit.modelo) + '">',
       escapeHtml(unit.shortVehiculo + ' · ' + unit.modelo),
       '  </div>',
-      (isFS ? '  <div class="card-fs-ribbon">FUERA DE SERVICIO</div>' : ''),
+      (isFS ? '  <div class="card-fs-ribbon">Fuera de servicio</div>' : ''),
       '  <div class="card-footer-badges">',
       '    <span class="card-micro-pill ' + unit.doc.microClass + '" title="Estado Documental">' + escapeHtml(unit.doc.badgeLabel) + '</span>',
       '    <span class="card-micro-pill ' + unit.mec.cardMicroClass + '" title="Estado Mecánico / Service">' + escapeHtml(unit.mec.cardBadgeLabel) + '</span>',
@@ -1304,9 +1322,9 @@
       dom.modalChecklistCountersStrip.innerHTML = [
         '<span class="doc-counter-chip text-red">FALLA (en rojo): <strong>' + mc.fallas + '</strong></span>',
         '<span class="doc-counter-chip text-green">OK (sano): <strong>' + mc.ok + '</strong></span>',
-        (mc.sinDato > 0 ? '<span class="doc-counter-chip" style="color:var(--text-tertiary)">Sin cargar: <strong>' + mc.sinDato + '</strong></span>' : ''),
+        (mc.sinDato > 0 ? '<span class="doc-counter-chip" style="color:var(--muted)">Sin cargar: <strong>' + mc.sinDato + '</strong></span>' : ''),
         (unit.mec.ultChecklistFecha && unit.mec.ultChecklistFecha !== '—'
-          ? '<span class="doc-counter-chip" style="color:var(--apple-blue)">Últ. form: <strong>' + escapeHtml(unit.mec.ultChecklistFecha) + '</strong></span>'
+          ? '<span class="doc-counter-chip" style="color:var(--accent)">Últ. form: <strong>' + escapeHtml(unit.mec.ultChecklistFecha) + '</strong></span>'
           : '')
       ].join('');
     }
@@ -1407,9 +1425,9 @@
     dom.modalDocCountersStrip.innerHTML = [
       '<span class="doc-counter-chip text-red">Vencidos: <strong>' + c.vencidos + '</strong></span>',
       '<span class="doc-counter-chip text-amber">Próx. ≤ ' + state.params.docAlertDays + 'd: <strong>' + c.proximos + '</strong></span>',
-      (c.enTramite > 0 ? '<span class="doc-counter-chip" style="color:var(--apple-blue)">En trámite: <strong>' + c.enTramite + '</strong></span>' : ''),
+      (c.enTramite > 0 ? '<span class="doc-counter-chip" style="color:var(--accent)">En trámite: <strong>' + c.enTramite + '</strong></span>' : ''),
       '<span class="doc-counter-chip text-green">Al día: <strong>' + c.alDia + '</strong></span>',
-      '<span class="doc-counter-chip" style="color:var(--text-tertiary)">Sin dato: <strong>' + c.sinDato + '</strong></span>'
+      '<span class="doc-counter-chip" style="color:var(--muted)">Sin dato: <strong>' + c.sinDato + '</strong></span>'
     ].join('');
 
     dom.modalDocsList.innerHTML = unit.doc.items.map(renderDocRowHTML).join('\n');
@@ -1463,7 +1481,7 @@
     return [
       '<div class="doc-row' + rowMod + '">',
       '  <div class="doc-row-left">',
-      '    <span class="doc-status-bar ' + barClass + '" style="' + (item.status === 'EN_TRAMITE' ? 'background:var(--apple-blue)' : '') + '"></span>',
+      '    <span class="doc-status-bar ' + barClass + '" style="' + (item.status === 'EN_TRAMITE' ? 'background:var(--accent)' : '') + '"></span>',
       '    <div class="doc-name-wrap">',
       '      <span class="doc-name">' + escapeHtml(item.label) + '</span>',
       '      <span class="doc-cat">' + escapeHtml(item.category) + ' · Col. ' + escapeHtml(item.col) + '</span>',
@@ -1899,10 +1917,11 @@
     }
     var msg = 'Agregado' + (added.length > 1 ? 's: ' : ': ') + added.join(', ') + '.';
     if (unknown.length) msg += ' Ojo: ' + unknown.join(', ') + ' no figura en la flota.';
-    persistFueraServicio(map, msg);
+    persistFueraServicio(map, msg, dom.fsAddBtn);
   }
 
-  function persistFueraServicio(newMap, okMessage) {
+  // btn: botón que muestra Guardando… / Guardado ✓ (opcional)
+  function persistFueraServicio(newMap, okMessage, btn) {
     state.fueraServicio = newMap;
     var list = getFueraServicioList();
     localStorage.setItem(STORAGE_KEYS.FUERA_SERVICIO, JSON.stringify(list));
@@ -1912,10 +1931,12 @@
     var url = getConfiguredScriptUrl();
     if (!url || state.isDemo) {
       showFsFeedback(okMessage + ' (guardado en este navegador)', true);
+      if (btn) setBtnState(btn, 'saved');
       return;
     }
 
     state.fsSaving = true;
+    if (btn) setBtnState(btn, 'loading');
     showFsFeedback('Guardando en la planilla...', true);
     window.PanelAcceso.fetch(url, {
       method: 'POST',
@@ -1933,10 +1954,12 @@
           state.fueraServicioFromSheet = true;
         }
         showFsFeedback(okMessage + ' Guardado en la planilla.', true);
+        if (btn) setBtnState(btn, 'saved');
       })
       .catch(function (err) {
         console.error('No se pudo guardar la lista Fuera de Servicio:', err);
         showFsFeedback('Se aplicó en este navegador, pero no se pudo guardar en la planilla (' + err.message + '). Revisá que el Apps Script esté actualizado.', false);
+        if (btn) setBtnState(btn, '');
       })
       .finally(function () {
         state.fsSaving = false;

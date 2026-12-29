@@ -28,6 +28,7 @@
     if (!nav || !hotzone) return;
 
     hotzone.addEventListener('mouseenter', openNav);
+    hotzone.addEventListener('mouseleave', scheduleClose); // si el cursor solo pasó por el borde
     hotzone.addEventListener('click', openNav); // pantallas táctiles
     nav.addEventListener('mouseenter', cancelClose);
     nav.addEventListener('mouseleave', scheduleClose);

@@ -188,6 +188,7 @@
 
     dom.mSaveTracking.addEventListener('click', function () {
       if (!st.current) return;
+      var key = st.current.key;
       var tallerOn = getSegValue('tallerToggle') === 'Sí';
       var patch = {
         msjEnviado: getSegValue('msjEnviado') || 'No',
@@ -196,8 +197,9 @@
         enviadoTaller: tallerOn ? (dom.mTaller.value.trim() || 'Sí') : 'No',
         observaciones: dom.mObs.value.trim()
       };
-      saveTracking(st.current.key, patch, function (ok) {
-        if (ok) closeModal();
+      saveTracking(key, patch, function (ok) {
+        // Se deja ver Guardado ✓ antes de cerrar
+        if (ok) setTimeout(function () { if (st.current && st.current.key === key) closeModal(); }, 700);
       });
     });
 
@@ -402,6 +404,9 @@
     if (!r) return;
     st.current = r;
     dom.mFeedback.hidden = true;
+    [dom.mSaveDate, dom.mSaveTracking].forEach(function (b) {
+      if (b.classList.contains('is-saved')) U.setBtnState(b, '');
+    });
     renderModalHeader(r);
 
     var t = r.tracking;
@@ -498,11 +503,14 @@
       demo[key] = Object.assign({}, demo[key] || {}, patch, { updatedAt: new Date().toLocaleString('es-AR') });
       try { localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(demo)); } catch (e) { /* noop */ }
       showBanner('Guardado en este navegador (Modo Demo).', true);
+      if (done) U.setBtnState(dom.mSaveTracking, 'saved');
       if (done) done(true);
       return;
     }
 
-    setBusy(true);
+    var btn = done ? dom.mSaveTracking : null; // el Sí/No rápido de la tabla no usa el botón
+    var saved = false;
+    setBusy(true, btn);
     App.postAction({ action: 'setRtoTracking', dominio: key, fields: patch })
       .then(function (data) {
         if (data.tracking) {
@@ -515,6 +523,7 @@
         }
         rebuild();
         showBanner(key + ': seguimiento guardado en la planilla.', true);
+        saved = true;
         if (done) done(true);
       })
       .catch(function (err) {
@@ -525,7 +534,10 @@
         showModalFeedback(msg, false);
         if (done) done(false);
       })
-      .finally(function () { setBusy(false); });
+      .finally(function () {
+        setBusy(false, btn);
+        if (btn && saved) U.setBtnState(btn, 'saved');
+      });
   }
 
   function saveDate() {
@@ -547,12 +559,14 @@
         rebuild();
       }
       showModalFeedback('Modo Demo: fecha aplicada solo en este navegador.', true);
+      U.setBtnState(dom.mSaveDate, 'saved');
       var fr = findRow(key);
       if (fr) { st.current = fr; renderModalHeader(fr); }
       return;
     }
 
-    setBusy(true);
+    var saved = false;
+    setBusy(true, dom.mSaveDate);
     showModalFeedback('Guardando en Fichas Pólizas...', true);
     App.postAction({
       action: 'registerRto',
@@ -579,17 +593,22 @@
           dom.mTaller.disabled = !fresh.enTaller;
         }
         showModalFeedback('Listo: RTO de ' + key + ' vence el ' + (data.rtoDisplay || iso) + ' (antes: ' + (data.anterior || 'sin fecha') + '). Quedó en Fichas Pólizas e Historial RTO.', true);
+        saved = true;
         App.reload(); // recalcula también el estado documental del panel
       })
       .catch(function (err) {
         showModalFeedback('No se pudo guardar la fecha (' + err.message + ').', false);
       })
-      .finally(function () { setBusy(false); });
+      .finally(function () {
+        setBusy(false, dom.mSaveDate);
+        if (saved) U.setBtnState(dom.mSaveDate, 'saved');
+      });
   }
 
-  function setBusy(busy) {
+  function setBusy(busy, btn) {
     dom.mSaveDate.disabled = busy;
     dom.mSaveTracking.disabled = busy;
+    if (btn) U.setBtnState(btn, busy ? 'loading' : '');
   }
 
   function showBanner(msg, ok) {

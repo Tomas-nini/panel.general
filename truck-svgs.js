@@ -12,7 +12,7 @@
  *    Boceto técnico vectorial 3/4 frontal-derecho calcado sobre las proporciones
  *    reales del Mercedes-Benz Atego furgón. Todo en blanco limpio con líneas
  *    técnicas y las 9 zonas de los 44 ítems mapeadas en capas que se iluminan
- *    en ROJO (#FF3B30) únicamente cuando presentan "FALLA" en la planilla.
+ *    en ROJO (#CF3529) únicamente cuando presentan "FALLA" en la planilla.
  */
 
 window.TruckSVGs = (function () {
@@ -34,10 +34,10 @@ window.TruckSVGs = (function () {
 
     var palette = {
       none:     { c1: '#FFFFFF', c2: '#FFFFFF', stroke: '#2C2C2E', detail: '#8E8E93', glass: '#F2F2F7' },
-      light:    { c1: '#FFE066', c2: '#FFCC00', stroke: '#2C2C2E', detail: '#7A5900', glass: '#FFF8DB' },
-      medium:   { c1: '#FFB340', c2: '#FF9500', stroke: '#2C2C2E', detail: '#7A3E00', glass: '#FFF1DB' },
-      high:     { c1: '#FF6961', c2: '#FF3B30', stroke: '#7A110B', detail: '#6E140E', glass: '#FFE5E3' },
-      critical: { c1: '#FF453A', c2: '#FF2D20', stroke: '#690B05', detail: '#5C0A05', glass: '#FFDAD7' }
+      light:    { c1: '#F5D27A', c2: '#F1C24F', stroke: '#2C2C2E', detail: '#7A5900', glass: '#FFF8DB' },
+      medium:   { c1: '#E8A04E', c2: '#E08A2C', stroke: '#2C2C2E', detail: '#7A3E00', glass: '#FFF1DB' },
+      high:     { c1: '#DB5347', c2: '#CF3529', stroke: '#7A110B', detail: '#6E140E', glass: '#FFE5E3' },
+      critical: { c1: '#C9322A', c2: '#B4231A', stroke: '#690B05', detail: '#5C0A05', glass: '#FFDAD7' }
     };
 
     var pal = palette[severity] || palette.none;
@@ -49,10 +49,10 @@ window.TruckSVGs = (function () {
     var hasTireOrBrakeIssue = broken.indexOf('neumaticos_vigia') !== -1 || broken.indexOf('frenos_fugas') !== -1;
     var hasPalaIssue = broken.indexOf('pala_hidraulica') !== -1;
 
-    var wheelFill = hasTireOrBrakeIssue ? '#FF3B30' : '#3A3A3C';
-    var headlampFill = hasLightIssue ? '#FF3B30' : '#F5F5F7';
+    var wheelFill = hasTireOrBrakeIssue ? '#CF3529' : '#3A3A3C';
+    var headlampFill = hasLightIssue ? '#CF3529' : '#F5F5F7';
     var headlampStroke = hasLightIssue ? '#B80D04' : '#636366';
-    var rearTailStroke = hasPalaIssue ? '#FF3B30' : pal.stroke;
+    var rearTailStroke = hasPalaIssue ? '#CF3529' : pal.stroke;
     var rearTailWidth = hasPalaIssue ? '3.2' : '1.6';
 
     return [
@@ -143,7 +143,7 @@ window.TruckSVGs = (function () {
   /**
    * Genera el boceto técnico interactivo 3/4 del Mercedes-Benz Atego Furgón
    * para la columna izquierda del modal de detalle.
-   * Todo en blanco limpio, pintando en ROJO (#FF3B30) únicamente las zonas con "FALLA".
+   * Todo en blanco limpio, pintando en ROJO (#CF3529) únicamente las zonas con "FALLA".
    *
    * @param {Object} opts
    * @param {string} opts.dominio - Patente de la unidad para dibujarla en el paragolpes
@@ -181,9 +181,9 @@ window.TruckSVGs = (function () {
       if (!pt || !info) return;
       pinsHtml.push(
         '<g class="atego-callout-pin" data-zone="' + zoneId + '" transform="translate(' + pt.x + ',' + pt.y + ')">' +
-          '<circle class="pin-pulse" cx="0" cy="0" r="18" fill="rgba(255,59,48,0.25)" />' +
-          '<circle cx="0" cy="0" r="12.5" fill="#FF3B30" stroke="#FFFFFF" stroke-width="2.2" />' +
-          '<text x="0" y="4.2" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">' + info.index + '</text>' +
+          '<circle class="pin-pulse" cx="0" cy="0" r="18" fill="rgba(207,53,41,0.25)" />' +
+          '<circle cx="0" cy="0" r="12.5" fill="#CF3529" stroke="#FFFFFF" stroke-width="2.2" />' +
+          '<text x="0" y="4.2" text-anchor="middle" fill="#FFFFFF" font-size="11.5" font-weight="600" font-family="IBM Plex Sans, Segoe UI, sans-serif">' + info.index + '</text>' +
         '</g>'
       );
     });
@@ -192,7 +192,7 @@ window.TruckSVGs = (function () {
       '<svg class="atego-34-svg" viewBox="85 198 860 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagnóstico técnico Mercedes-Benz Atego ' + escapeXml(dominio) + '">',
       '  <defs>',
       '    <filter id="brokenGlow" x="-15%" y="-15%" width="130%" height="130%">',
-      '      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#FF3B30" flood-opacity="0.28" />',
+      '      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#CF3529" flood-opacity="0.28" />',
       '    </filter>',
       '    <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">',
       '      <stop offset="0%" stop-color="rgba(0,0,0,0.10)" />',
@@ -366,7 +366,7 @@ window.TruckSVGs = (function () {
       '    <!-- Capot frontal abatible con insignia ATEGO -->',
       '    <polygon class="zone-surface" points="538,522 896,522 898,595 548,595" />',
       '    <circle class="zone-seam" fill="none" cx="738" cy="544" r="5.5" />',
-      '    <text x="854" y="574" text-anchor="end" fill="#636366" font-size="13" font-weight="700" letter-spacing="1.5" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">ATEGO</text>',
+      '    <text x="854" y="574" text-anchor="end" fill="#636366" font-size="13" font-weight="600" font-family="IBM Plex Sans, Segoe UI, sans-serif">ATEGO</text>',
 
       '    <!-- Parrilla trapezoidal Mercedes-Benz Atego (radiador refrigerante + depósitos fluidos) -->',
       '    <polygon class="zone-grille" points="578,595 884,595 864,666 610,668" />',
@@ -400,7 +400,7 @@ window.TruckSVGs = (function () {
       '    <!-- Portapatente y Chapa Patente con el Dominio real de la unidad -->',
       '    <rect class="zone-plate-frame" x="698" y="684" width="90" height="30" rx="3.5" />',
       '    <rect class="zone-plate-top" x="700" y="686" width="86" height="6" rx="1.5" />',
-      '    <text class="zone-plate-text" x="743" y="708" text-anchor="middle" font-size="13" font-weight="800" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">' + escapeXml(dominio) + '</text>',
+      '    <text class="zone-plate-text" x="743" y="708" text-anchor="middle" font-size="13" font-weight="600" font-family="IBM Plex Sans, Segoe UI, sans-serif">' + escapeXml(dominio) + '</text>',
       '  </g>',
 
       '  <!-- ================================================================ -->',
