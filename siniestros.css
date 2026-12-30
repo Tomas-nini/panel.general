@@ -671,6 +671,8 @@ a.ro-value:hover { text-decoration: underline; }
 .btn:active:not(:disabled) { transform: scale(0.98); }
 .btn-primary { background: var(--primary); color: var(--on-ink); font-weight: 600; }
 .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-danger { background: transparent; border-color: var(--red-line); color: var(--red); }
+.btn-danger:hover:not(:disabled) { background: var(--red-wash); border-color: var(--red-fill); }
 .btn-secondary, .btn-close { background: var(--fill-2); border-color: var(--glass-border); }
 .kpi-grid, .rankings-grid { gap: 12px; border: 0; background: none; overflow: visible; }
 .metric-card, .ranking-card, .list-section, .setup-card {

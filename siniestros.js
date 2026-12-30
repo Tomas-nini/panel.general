@@ -160,6 +160,7 @@ function cacheDomElements() {
   dom.denunciaForm = SN_ROOT.getElementById('denunciaForm');
   dom.inputNroDenuncia = SN_ROOT.getElementById('inputNroDenuncia');
   dom.btnSaveDenuncia = SN_ROOT.getElementById('btnSaveDenuncia');
+  dom.btnDeleteCase = SN_ROOT.getElementById('btnDeleteCase');
 
   // Campos solo lectura del PDF
   dom.roFechaSiniestro = SN_ROOT.getElementById('roFechaSiniestro');
@@ -333,6 +334,7 @@ function bindEvents() {
   // Panel lateral de detalle (Drawer)
   dom.btnCloseDrawer.addEventListener('click', closeCaseDrawer);
   dom.drawerBackdrop.addEventListener('click', closeCaseDrawer);
+  dom.btnDeleteCase.addEventListener('click', handleDeleteCase);
 
   // Cambio de estado (Pendiente / Resuelto) dentro del Drawer
   dom.drawerEstadoControl.querySelectorAll('[data-set-estado]').forEach((btn) => {
@@ -520,7 +522,11 @@ async function handleManualDriveSync() {
     renderAll();
 
     const s = data.sync || {};
-    if (s.imported > 0) {
+    if (s.removed > 0) {
+      const quitados = s.removed === 1 ? '1 caso eliminado' : `${s.removed} casos eliminados`;
+      const nuevos = s.imported > 0 ? ` · ${s.imported} nuevo(s)` : '';
+      showToast(`${quitados}: su carpeta ya no está en Drive${nuevos}`);
+    } else if (s.imported > 0) {
       const label = s.imported === 1 ? '1 nuevo siniestro registrado' : `${s.imported} nuevos siniestros registrados`;
       showToast(`Sincronización completa: ${label}`);
     } else if (s.completed > 0) {
@@ -1006,6 +1012,29 @@ async function handleUpdateCaseEstado(nextEstado) {
     current.fechaResolucion = prevFechaRes;
     renderAll();
     showToast(err.message || 'No se pudo actualizar el estado', true);
+  }
+}
+
+async function handleDeleteCase() {
+  const current = getSelectedCase();
+  if (!current) return;
+  if (!window.confirm(`¿Eliminar el siniestro de ${current.conductor} (${current.patentePropia})?\n\nDeja de verse en el panel y en las métricas. La carpeta de Drive no se borra.`)) return;
+
+  dom.btnDeleteCase.disabled = true;
+  try {
+    if (state.isDemoMode) {
+      state.siniestros = state.siniestros.filter((s) => s.id !== current.id);
+    } else {
+      const data = await apiPost({ action: 'deleteCase', id: current.id });
+      state.siniestros = Array.isArray(data.siniestros) ? data.siniestros : [];
+    }
+    if (state.selectedCaseId === current.id) closeCaseDrawer();
+    renderAll();
+    showToast('Siniestro eliminado');
+  } catch (err) {
+    showToast(err.message || 'No se pudo eliminar el siniestro', true);
+  } finally {
+    dom.btnDeleteCase.disabled = false;
   }
 }
 
