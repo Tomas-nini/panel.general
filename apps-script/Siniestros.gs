@@ -96,6 +96,9 @@ const SINIESTROS_HEADERS = [
 
 // Archivo que deja la app de conductores en cada carpeta que carga
 const APP_JSON_NAME = 'Datos del siniestro.json';
+// Un caso eliminado conserva su fila (y su FOLDER_ID, para que el escaneo no lo vuelva
+// a cargar) con este ESTADO. Para recuperarlo: poner "Pendiente" o "Resuelto" en la hoja.
+const ESTADO_ELIMINADO = 'Eliminado';
 const FUENTE_APP = 'APP';
 const FUENTE_APP_DENUNCIA = 'APP + DENUNCIA';
 // La corrida automática busca la denuncia de los casos de la app durante estos días.
@@ -197,6 +200,7 @@ function doGet(e) {
  * Acciones soportadas en el body JSON:
  *   { "action": "sync" }
  *   { "action": "updateCase", "id": "SIN-...", "nroDenuncia": "...", "estado": "Pendiente"|"Resuelto" }
+ *   { "action": "deleteCase", "id": "SIN-..." }
  */
 function doPost(e) {
   try {
@@ -237,6 +241,22 @@ function doPost(e) {
           updated: updated,
           siniestros: siniestros,
           metrics: metrics,
+          serverTime: formatIsoNow_()
+        });
+      }
+
+      case 'deleteCase': {
+        const id = String(body.id || '').trim();
+        if (!id) {
+          throw new Error('Falta el ID del siniestro a eliminar.');
+        }
+        deleteCase_(id);
+        const siniestros = getAllSiniestros_();
+        return jsonResponse_({
+          ok: true,
+          deleted: id,
+          siniestros: siniestros,
+          metrics: computeMetrics_(siniestros),
           serverTime: formatIsoNow_()
         });
       }
@@ -336,11 +356,13 @@ function syncDriveFolders_(originTag) {
 
     const subFoldersIterator = rootFolder.getFolders();
     const pendingFolders = [];
+    const carpetasEnDrive = new Set();
 
     while (subFoldersIterator.hasNext()) {
       const subFolder = subFoldersIterator.next();
       if (subFolder.isTrashed()) continue;
       const fId = subFolder.getId();
+      carpetasEnDrive.add(fId);
       if (!existingFolderIds.has(fId)) {
         pendingFolders.push(subFolder);
       }
@@ -428,6 +450,9 @@ function syncDriveFolders_(originTag) {
       }
     }
 
+    // Solo al sincronizar a mano: el activador de cada 5 minutos nunca elimina casos
+    summary.removed = originTag === 'SYNC_MANUAL' ? eliminarCasosSinCarpeta_(sheet, carpetasEnDrive, originTag) : 0;
+
     summary.completed = completarCasosDeApp_(sheet, startTime, originTag || 'SYNC');
 
     SpreadsheetApp.flush();
@@ -435,6 +460,40 @@ function syncDriveFolders_(originTag) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Marca como eliminados los casos cuya carpeta se borró de Drive. Si la carpeta solo
+ * se movió a otro lado, el caso queda.
+ */
+function eliminarCasosSinCarpeta_(sheet, carpetasEnDrive, originTag) {
+  const lastRow = sheet.getLastRow();
+  // Raíz sin ninguna carpeta: más probable un problema de Drive que un borrado total
+  if (lastRow <= 1 || carpetasEnDrive.size === 0) return 0;
+  const rows = sheet.getRange(2, 1, lastRow - 1, SINIESTROS_HEADERS.length).getValues();
+  let eliminados = 0;
+
+  for (let i = 0; i < rows.length; i++) {
+    const folderId = String(rows[i][11] || '').trim();
+    if (!folderId || carpetasEnDrive.has(folderId) || esEliminado_(rows[i][9])) continue;
+    if (carpetaExiste_(folderId)) continue;
+    sheet.getRange(i + 2, 10).setValue(ESTADO_ELIMINADO);
+    eliminados++;
+    writeLog_('INFO', originTag, String(rows[i][0]), 'Eliminado del panel: su carpeta ya no está en Drive (estado anterior: ' + rows[i][9] + ').');
+  }
+  return eliminados;
+}
+
+function carpetaExiste_(folderId) {
+  try {
+    return !DriveApp.getFolderById(folderId).isTrashed();
+  } catch (err) {
+    return false;
+  }
+}
+
+function esEliminado_(estado) {
+  return String(estado || '').trim() === ESTADO_ELIMINADO;
 }
 
 /**
@@ -533,7 +592,7 @@ function completarCasosDeApp_(sheet, startTime, originTag) {
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    if (String(row[17] || '').trim() !== FUENTE_APP) continue;
+    if (String(row[17] || '').trim() !== FUENTE_APP || esEliminado_(row[9])) continue;
     if (Date.now() - startTime > CONFIG.MAX_SYNC_RUNTIME_MS) break;
     const cargado = parseIsoToDate_(normalizeSheetTimestampToIso_(row[2]));
     if (originTag === 'SYNC_TRIGGER' && cargado && cargado.getTime() < limite) continue;
@@ -1186,7 +1245,7 @@ function getAllSiniestros_() {
   for (let i = 0; i < values.length; i++) {
     const row = values[i];
     const id = String(row[0] || '').trim();
-    if (!id) continue;
+    if (!id || esEliminado_(row[9])) continue;
 
     const fechaSiniestroIso = normalizeSheetDateToIso_(row[1]);
     const fechaCargaIso = normalizeSheetTimestampToIso_(row[2]);
@@ -1305,6 +1364,31 @@ function updateCaseFields_(id, changes) {
       nroDenuncia: nextNroDenuncia,
       fechaResolucion: nextFechaResolucion
     };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Saca un caso del panel. No borra la fila ni la carpeta de Drive: ver ESTADO_ELIMINADO.
+ */
+function deleteCase_(id) {
+  const lock = getSinLock_();
+  if (!lock.tryLock(8000)) {
+    throw new Error('La planilla está ocupada procesando otra operación. Reintentá en unos segundos.');
+  }
+
+  try {
+    const sheet = ensureSheetsStructure_(getSpreadsheet_()).siniestrosSheet;
+    const lastRow = sheet.getLastRow();
+    const rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, 10).getValues() : [];
+    const i = rows.findIndex(function(r) { return String(r[0] || '').trim() === id; });
+    if (i === -1) {
+      throw new Error('No se encontró el siniestro con ID: ' + id);
+    }
+    sheet.getRange(i + 2, 10).setValue(ESTADO_ELIMINADO);
+    SpreadsheetApp.flush();
+    writeLog_('INFO', 'ELIMINAR_CASO', id, 'Eliminado desde el panel (estado anterior: ' + rows[i][9] + ').');
   } finally {
     lock.releaseLock();
   }

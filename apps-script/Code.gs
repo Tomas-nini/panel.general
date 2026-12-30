@@ -271,7 +271,7 @@ function doPost(e) {
   var rechazo = rechazoPorClave_(e); // Acceso.gs
   if (rechazo) return rechazo;
 
-  // Módulo Siniestros (Siniestros.gs): body {module:'siniestros', action:'sync'|'updateCase'}
+  // Módulo Siniestros (Siniestros.gs): body {module:'siniestros', action:'sync'|'updateCase'|'deleteCase'}
   // Va antes del lock del panel: usa su propio lock para no bloquear RTO / Fuera de servicio.
   try {
     var peek = JSON.parse((e && e.postData && e.postData.contents) || '{}');
